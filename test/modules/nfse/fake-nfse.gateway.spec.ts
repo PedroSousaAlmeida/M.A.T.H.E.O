@@ -59,4 +59,18 @@ describe('FakeNfseGateway', () => {
     const pdf = await gateway.pdf(chaveAcesso, certificate)
     expect(pdf.subarray(0, 4).toString()).toBe('%PDF')
   })
+
+  it('prestador com CNPJ alfanumérico gera chave com letras, e o cancelamento a aceita', async () => {
+    const gateway = new FakeNfseGateway()
+    const alfa = {
+      ...dps,
+      prestador: { ...dps.prestador, cnpj: 'AB1CD234EF5610' },
+    }
+    const result = await gateway.emit(alfa, certificate)
+    expect(result.chaveAcesso).toMatch(/^[0-9A-Z]{50}$/)
+    expect(result.chaveAcesso).toContain('AB1CD234EF5610')
+    await expect(
+      gateway.cancel(result.chaveAcesso, 'Erro de digitação', alfa, certificate)
+    ).resolves.toBeUndefined()
+  })
 })

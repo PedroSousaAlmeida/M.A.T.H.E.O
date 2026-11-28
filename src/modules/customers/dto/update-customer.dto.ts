@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer'
 import { ApiPropertyOptional } from '@nestjs/swagger'
 import {
   IsEmail,
@@ -7,7 +8,7 @@ import {
   Matches,
   ValidateIf,
 } from 'class-validator'
-import { IsCpfOrCnpj } from '../../../common/validators/document'
+import { IsCpfOrCnpj, toDocument } from '../../../common/validators/document'
 
 /**
  * Campo ausente = não muda. `null` limpa `email`/`telefone`. Em `documento` e
@@ -20,6 +21,7 @@ const presente = (field: keyof UpdateCustomerDto) => (o: UpdateCustomerDto) =>
 export class UpdateCustomerDto {
   @ApiPropertyOptional({ example: '11444777000161' })
   @ValidateIf(presente('documento'))
+  @Transform(toDocument)
   @IsCpfOrCnpj()
   documento?: string
 

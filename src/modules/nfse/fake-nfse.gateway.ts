@@ -1,3 +1,4 @@
+import { CHAVE_ACESSO_FORMAT } from './formats'
 import { Injectable } from '@nestjs/common'
 import type { LoadedCertificate } from './certificate'
 import {
@@ -95,7 +96,7 @@ export class FakeNfseGateway implements NfseGateway {
    * otherwise an API restart would "forget" notes that are persisted in the database.
    */
   private assertChave(chaveAcesso: string) {
-    if (!/^\d{50}$/.test(chaveAcesso)) {
+    if (!CHAVE_ACESSO_FORMAT.test(chaveAcesso)) {
       throw new NfseRejectedError('E9999', 'NFS-e não encontrada')
     }
   }
@@ -108,7 +109,7 @@ export class FakeNfseGateway implements NfseGateway {
     }
   }
 
-  /** cMun(7) + tpAmb(1) + AAMM(4) + CNPJ(14) + serie... — 50 digits, deterministic per DPS. */
+  /** cMun(7) + tpAmb(1) + AAMM(4) + CNPJ(14) + serie... — 50 caracteres (letras se o CNPJ for alfanumérico). */
   private fakeChave(dps: DpsData): string {
     const now = new Date()
     const aamm = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, '0')}`

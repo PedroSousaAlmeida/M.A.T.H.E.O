@@ -1,6 +1,7 @@
+import { Transform } from 'class-transformer'
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 import { IsEmail, IsOptional, IsString, Length, Matches } from 'class-validator'
-import { IsCpfOrCnpj } from '../../../common/validators/document'
+import { IsCpfOrCnpj, toDocument } from '../../../common/validators/document'
 
 export class CreateCustomerDto {
   @ApiProperty({
@@ -8,6 +9,7 @@ export class CreateCustomerDto {
     description:
       'CPF (11) ou CNPJ (14), só dígitos, com dígito verificador válido',
   })
+  @Transform(toDocument)
   @IsCpfOrCnpj()
   documento: string
 

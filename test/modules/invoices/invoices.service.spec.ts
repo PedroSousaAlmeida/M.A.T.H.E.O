@@ -423,7 +423,7 @@ describe('InvoicesService', () => {
         companyId: 'c1',
         OR: [
           { tomadorNome: { contains: 'cli', mode: 'insensitive' } },
-          { tomadorDocumento: { startsWith: 'cli' } },
+          { tomadorDocumento: { startsWith: 'cli', mode: 'insensitive' } },
           { numeroNfse: 'cli' },
         ],
         createdAt: { gte: from, lte: to },

@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer'
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 import {
   IsBoolean,
@@ -12,7 +13,7 @@ import {
   Max,
   ValidateIf,
 } from 'class-validator'
-import { IsCpfOrCnpj } from '../../../common/validators/document'
+import { IsCpfOrCnpj, toDocument } from '../../../common/validators/document'
 
 export class CreateInvoiceDto {
   /** Saved customer. Mutually exclusive with tomador* — exactly one of the two must be given. */
@@ -29,6 +30,7 @@ export class CreateInvoiceDto {
     description: 'Obrigatório sem customerId. CPF (11) ou CNPJ (14)',
   })
   @ValidateIf((o) => !o.customerId)
+  @Transform(toDocument)
   @IsCpfOrCnpj()
   tomadorDocumento?: string
 

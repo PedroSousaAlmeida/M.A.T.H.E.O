@@ -207,4 +207,18 @@ describe('NationalNfseGateway', () => {
       expect(calls.length).toBe(0)
     })
   })
+
+  it('aceita chave de acesso com letras (emitente com CNPJ alfanumérico)', async () => {
+    const chaveAlfa = '35503082AB1CD234EF5610' + '0'.repeat(28)
+    const xmlAlfa = `<NFSe><infNFSe Id="NFS${chaveAlfa}"><nNFSe>78</nNFSe></infNFSe></NFSe>`
+    const { transport } = fakeTransport(() => ({
+      status: 201,
+      body: Buffer.from(
+        JSON.stringify({ chaveAcesso: chaveAlfa, nfseXmlGZipB64: gz(xmlAlfa) })
+      ),
+    }))
+    const gateway = new NationalNfseGateway(urls, transport)
+    const result = await gateway.emit(dps, certificate)
+    expect(result.chaveAcesso).toBe(chaveAlfa)
+  })
 })

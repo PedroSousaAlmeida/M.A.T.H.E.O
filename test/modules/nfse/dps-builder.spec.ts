@@ -121,7 +121,49 @@ describe('buildCancelEventXml', () => {
         motivo: 'Erro',
         dataEvento: new Date('2026-09-11T13:00:00Z'),
       })
-    ).toThrow('must have exactly 50 digits')
+    ).toThrow('must have exactly 50 characters')
+  })
+})
+
+describe('CNPJ alfanumérico (NT 009/2026: CNPJ vira texto no leiaute)', () => {
+  const alfa: DpsData = {
+    ...dps,
+    prestador: { ...dps.prestador, cnpj: 'AB1CD234EF5610' },
+    tomador: { documento: '9Z8Y7X6W5V4348', nome: 'Cliente Alfa' },
+  }
+
+  it('monta o Id e as tags com CNPJ alfanumérico do prestador e do tomador', () => {
+    const { id, xml } = buildDpsXml(alfa)
+    expect(id).toBe('DPS35503082AB1CD234EF561000001000000000000007')
+    expect(id).toHaveLength(45)
+    expect(xml).toContain('<CNPJ>AB1CD234EF5610</CNPJ>')
+    expect(xml).toContain('<CNPJ>9Z8Y7X6W5V4348</CNPJ>')
+  })
+
+  it('tomador com 11 dígitos continua CPF; CNPJ fora do formato é recusado', () => {
+    expect(buildDpsXml(dps).xml).toContain('<CPF>12345678909</CPF>')
+    expect(() =>
+      buildDpsXml({ ...dps, tomador: { documento: '9Z8Y7X6W5V43AB', nome: 'x' } })
+    ).toThrow('tomador.documento')
+    expect(() =>
+      buildDpsXml({
+        ...dps,
+        prestador: { ...dps.prestador, cnpj: 'ab1cd234ef5610' },
+      })
+    ).toThrow('prestador.cnpj')
+  })
+
+  it('evento de cancelamento aceita chave de acesso e CNPJ do autor com letras', () => {
+    const chave = '3550308' + '2' + 'AB1CD234EF5610' + '0'.repeat(28)
+    const { xml } = buildCancelEventXml({
+      ambiente: 'homologacao',
+      chaveAcesso: chave,
+      cnpjAutor: 'AB1CD234EF5610',
+      motivo: 'Erro de digitação',
+      dataEvento: new Date('2026-09-11T13:00:00Z'),
+    })
+    expect(xml).toContain('<CNPJAutor>AB1CD234EF5610</CNPJAutor>')
+    expect(xml).toContain(chave)
   })
 })
 

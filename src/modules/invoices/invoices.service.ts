@@ -235,7 +235,12 @@ export class InvoicesService {
         {
           OR: [
             { tomadorNome: { contains: query.search, mode: 'insensitive' } },
-            { tomadorDocumento: { startsWith: query.search } },
+            {
+              tomadorDocumento: {
+                startsWith: query.search.trim(),
+                mode: 'insensitive',
+              },
+            },
             { numeroNfse: query.search },
           ],
         }

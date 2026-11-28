@@ -19,15 +19,34 @@ export function isValidCpf(value: string): boolean {
   return d[9] === v1 && d[10] === v2
 }
 
-/** CNPJ (numeric): 14 digits, mod-11 check digits, repeated sequences rejected. Alphanumeric CNPJ is not supported yet. */
+/**
+ * CNPJ numérico ou alfanumérico (IN RFB 2.229/2024, em vigor desde jul/2026):
+ * 14 caracteres, os 12 primeiros em A-Z ou 0-9 e os 2 últimos (DV) numéricos.
+ * No cálculo do DV cada caractere vale o código ASCII − 48 (0-9 continuam 0-9,
+ * A = 17 … Z = 42), com os mesmos pesos e o mesmo módulo 11 de sempre.
+ * Espera o valor já normalizado (maiúsculas, sem máscara): ver normalizeDocument.
+ */
 export function isValidCnpj(value: string): boolean {
-  if (!/^\d{14}$/.test(value) || allSame(value)) return false
-  const d = value.split('').map(Number)
+  if (!/^[0-9A-Z]{12}\d{2}$/.test(value) || /^(.)\1+$/.test(value)) return false
+  const d = [...value].map((c) => c.charCodeAt(0) - 48)
   const w1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
   const v1 = checkDigit(d.slice(0, 12), w1)
   const v2 = checkDigit(d.slice(0, 13), [6, ...w1])
   return d[12] === v1 && d[13] === v2
 }
+
+/**
+ * Normaliza um documento recebido: apara e põe em maiúsculas (CNPJ alfanumérico
+ * é guardado e devolvido em maiúsculas, sem máscara). Valor que não é texto
+ * passa intacto, para o validador recusar.
+ */
+export function normalizeDocument(value: unknown): unknown {
+  return typeof value === 'string' ? value.trim().toUpperCase() : value
+}
+
+/** `@Transform` para DTOs: aplica normalizeDocument. */
+export const toDocument = ({ value }: { value: unknown }) =>
+  normalizeDocument(value)
 
 export function IsCpfOrCnpj(options?: ValidationOptions) {
   return (object: object, propertyName: string) =>
