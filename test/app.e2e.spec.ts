@@ -198,6 +198,34 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
     expect(searched.status).toBe(200)
     expect(searched.body.total).toBe(1)
 
+    // PATCH de cliente: null limpa email/telefone; null em documento/nome é 400 (e não 500).
+    const customerPhone = await request(server)
+      .patch(`/api/v0/customers/${customerId}`)
+      .set(auth)
+      .send({ telefone: '11988887777' })
+    expect(customerPhone.status).toBe(200)
+    expect(customerPhone.body).toMatchObject({
+      email: 'fin@cliente.com',
+      telefone: '11988887777',
+    })
+    const customerCleared = await request(server)
+      .patch(`/api/v0/customers/${customerId}`)
+      .set(auth)
+      .send({ email: null, telefone: null })
+    expect(customerCleared.status).toBe(200)
+    expect(customerCleared.body).toMatchObject({
+      email: null,
+      telefone: null,
+      nome: 'Empresa Cliente',
+    })
+    for (const field of ['documento', 'nome']) {
+      const nulled = await request(server)
+        .patch(`/api/v0/customers/${customerId}`)
+        .set(auth)
+        .send({ [field]: null })
+      expect(nulled.status).toBe(400)
+    }
+
     const byCustomer = await request(server)
       .post('/api/v0/invoices')
       .set(auth)

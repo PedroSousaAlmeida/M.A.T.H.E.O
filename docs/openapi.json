@@ -2388,11 +2388,15 @@
           },
           "email": {
             "type": "string",
-            "example": "fin@cliente.com"
+            "example": "fin@cliente.com",
+            "nullable": true,
+            "description": "`null` limpa o campo"
           },
           "telefone": {
             "type": "string",
-            "example": "11999999999"
+            "example": "11999999999",
+            "nullable": true,
+            "description": "10 ou 11 dígitos. `null` limpa o campo"
           }
         }
       },
