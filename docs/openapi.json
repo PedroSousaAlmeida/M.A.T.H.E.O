@@ -1849,7 +1849,7 @@
             "name": "cnpj",
             "required": true,
             "in": "query",
-            "description": "CNPJ, com ou sem máscara; o dígito verificador é conferido",
+            "description": "CNPJ numérico ou alfanumérico, com ou sem máscara; o dígito verificador é conferido",
             "schema": {
               "example": "11222333000181",
               "type": "string"
@@ -2266,7 +2266,7 @@
   "info": {
     "title": "MATHEO NFS-e API",
     "description": "Emissor de NFS-e para MEI. Todas as rotas exigem o access token do Keycloak (Bearer, audience matheo-api), exceto /health e esta documentação. Erros seguem { statusCode, message, details?, requestId }. Ver docs/frontend/api-brief.md para fluxos e estados.",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "contact": {}
   },
   "tags": [
@@ -2492,7 +2492,7 @@
           "cnpj": {
             "type": "string",
             "example": "11222333000181",
-            "description": "CNPJ da empresa, 14 dígitos, com dígito verificador válido"
+            "description": "CNPJ da empresa, 14 caracteres sem máscara, numérico ou alfanumérico (IN RFB 2.229/2024); devolvido em maiúsculas"
           },
           "razaoSocial": {
             "type": "string",
