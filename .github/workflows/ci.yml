@@ -153,8 +153,9 @@ jobs:
           set -euo pipefail
           docker run -d --name api --network host \
             -e DATABASE_URL=postgresql://ci:ci@localhost:5432/ci \
-            -e LOGTO_ENDPOINT=http://localhost:3001 \
-            -e LOGTO_API_RESOURCE=https://api.matheo.local \
+            -e KEYCLOAK_URL=http://localhost:8080 \
+            -e KEYCLOAK_REALM=ci \
+            -e KEYCLOAK_CLIENT_ID=matheo-api \
             -e CERT_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
             -e NFSE_ENV=fake \
             app:ci
