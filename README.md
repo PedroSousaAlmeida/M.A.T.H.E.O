@@ -7,18 +7,31 @@ API NestJS (Bun) que emite NFS-e pela API do Sistema Nacional NFS-e. Design: `do
 ```bash
 cp .env.example .env
 # gere a chave: bun -e "console.log(require('crypto').randomBytes(32).toString('hex'))" → CERT_ENCRYPTION_KEY
-docker compose up -d postgres logto   # ou: podman compose up -d postgres logto
+bun run keycloak:start   # Keycloak nativo, sem Docker (Java 21: brew install openjdk@21)
+# ou, com Docker:         docker compose up -d postgres keycloak
 bun install
 bun run prisma:migrate
 bun run dev            # http://localhost:3000/api/v0/health (recarrega a cada alteração de arquivo)
 bun run serve          # mesma coisa SEM watch — use quando outra pessoa (ex.: o frontend) estiver consumindo a API
 ```
 
-O `docker-compose.yml` é apenas para desenvolvimento local (credenciais padrão, portas administrativas expostas) e não deve ser usado como está em produção. Todas as portas publicadas (5432, 3001, 3002, 3000) ficam vinculadas a `127.0.0.1`, não acessíveis pela rede.
+O `docker-compose.yml` é apenas para desenvolvimento local (credenciais padrão, portas administrativas expostas) e não deve ser usado como está em produção. Todas as portas publicadas (5432, 8080, 3000) ficam vinculadas a `127.0.0.1`, não acessíveis pela rede.
 
-Rodando a API dentro do container (`docker compose --profile full up`), `LOGTO_JWKS_URL` aponta para o endereço interno da rede (`http://logto:3001/oidc/jwks`) enquanto `LOGTO_ENDPOINT` continua com o endereço externo (`http://localhost:3001`), para casar com o `iss` dos tokens emitidos.
+### Login (Keycloak)
 
-Logto admin: http://localhost:3002 — crie um **API Resource** com o indicador igual a `LOGTO_API_RESOURCE` e um app (SPA/Native) que peça esse resource; o access token emitido é o `Bearer` da API.
+A identidade fica no **Keycloak** (OIDC), como manda o padrão de autenticação da empresa. A API só valida o access token: assinatura pelo JWKS do realm, `iss` = `<KEYCLOAK_URL>/realms/<KEYCLOAK_REALM>`, `aud` contendo `KEYCLOAK_CLIENT_ID` (`matheo-api`) e `typ: Bearer` (ID token e refresh token são recusados). O `sub` é o usuário, e `realm_access.roles` alimenta o `@Roles(...)`. A app não sobe sem `KEYCLOAK_URL`, `KEYCLOAK_REALM` e `KEYCLOAK_CLIENT_ID`.
+
+- **Sem Docker:** `bun run keycloak:start` baixa o Keycloak 26.8.2 (checksum conferido) para `~/.local/share/matheo-keycloak`, importa o realm e sobe em `http://localhost:8080` com heap limitado (cerca de 500 MB de RAM). `keycloak:stop` derruba, `keycloak:status` mostra o estado e `keycloak:reset` apaga o banco do Keycloak para reimportar o realm (use depois de mudar o JSON).
+- **Com Docker:** serviço `keycloak` do compose, mesma versão e mesmo realm.
+- **Realm de dev** exportado em `keycloak/matheo-dev-realm.json` (`matheo-dev`):
+  - `matheo-frontend`: client público, PKCE S256, redirect `http://localhost:5173/callback`, front-channel logout;
+  - `matheo-postman`: client público para o Postman;
+  - `matheo-api`: só audience, não faz login;
+  - cadastro self-service ligado, sem verificação de e-mail em dev;
+  - role `user` para toda conta nova.
+- **Usuário de dev:** `dev@matheo.local` / `matheo-dev`. É só para desenvolvimento local; nunca aponte para o Keycloak de produção.
+- **Admin do Keycloak:** `http://localhost:8080/admin` (`admin` / `admin`).
+- **API dentro do container** (`docker compose --profile full up`): `KEYCLOAK_URL` continua o endereço externo (casa com o `iss`), e `KEYCLOAK_JWKS_URL` aponta para o endereço interno da rede.
 
 Containers (`NODE_ENV=production` no `Dockerfile`) sempre logam JSON estruturado; `LOG_PRETTY=true` força saída legível para humanos mesmo em produção.
 
@@ -139,4 +152,4 @@ O projeto segue [SemVer](https://semver.org) e o fluxo de branches da empresa: `
 
 ## Postman
 
-Importe `docs/collections/matheo-nfse-api.postman_collection.json` e o environment `docs/collections/local.postman_environment.json`. A collection já vem com **OAuth 2.0 (Authorization Code + PKCE)** apontando para o Logto: preencha `logtoClientId`/`logtoClientSecret` no environment (App ID/Secret de uma _Traditional web app_ do Logto com redirect URI `https://oauth.pstmn.io/v1/callback`), abra _Authorization_ na collection e clique em _Get New Access Token_. O parâmetro `resource` já vai configurado — sem ele o Logto emite token opaco e a API responde 401. O request `POST /invoices` salva o `id` retornado em `invoiceId` para os requests seguintes. Ao criar uma collection nova, use a mesma versão do `package.json` em `info.version`.
+Importe `docs/collections/matheo-nfse-api.postman_collection.json` e o environment `docs/collections/local.postman_environment.json`. A collection já vem com **OAuth 2.0 (Authorization Code + PKCE)** apontando para o realm de dev (client público `matheo-postman`, sem secret): suba o Keycloak, abra _Authorization_ na collection, clique em _Get New Access Token_ e entre com `dev@matheo.local` / `matheo-dev`. O request `POST /invoices` salva o `id` retornado em `invoiceId` para os requests seguintes. Ao criar uma collection nova, use a mesma versão do `package.json` em `info.version`.
