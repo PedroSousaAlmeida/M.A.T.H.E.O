@@ -308,4 +308,9 @@ describe('BrasilApiClient', () => {
       )
     }
   })
+
+  it('CNPJ alfanumérico na resposta mantém as letras, em maiúsculas e sem máscara', async () => {
+    const { api } = client(() => json({ ...cnpjMei, cnpj: '12.abc.345/01de-35' }))
+    expect((await api.cnpj('12ABC34501DE35'))?.cnpj).toBe('12ABC34501DE35')
+  })
 })

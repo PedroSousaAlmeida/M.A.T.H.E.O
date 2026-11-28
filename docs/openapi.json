@@ -2733,7 +2733,7 @@
           "documento": {
             "type": "string",
             "example": "11444777000161",
-            "description": "CPF (11) ou CNPJ (14), só dígitos, com dígito verificador válido"
+            "description": "CPF (11 dígitos) ou CNPJ (14 caracteres, numérico ou alfanumérico), sem máscara, com dígito verificador válido; devolvido em maiúsculas"
           },
           "nome": {
             "type": "string",
@@ -2765,7 +2765,7 @@
           "documento": {
             "type": "string",
             "example": "11444777000161",
-            "description": "CPF (11) or CNPJ (14), digits only"
+            "description": "CPF (11 digits) or CNPJ (14 characters, numeric or alphanumeric), uppercase, no mask"
           },
           "nome": {
             "type": "string",
@@ -2938,7 +2938,7 @@
             "type": "string",
             "nullable": true,
             "example": "35503082...",
-            "description": "50-digit access key once ISSUED"
+            "description": "50-character access key (0-9/A-Z; letters when the issuer has an alphanumeric CNPJ) once ISSUED"
           },
           "numeroNfse": {
             "type": "string",

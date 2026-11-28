@@ -78,7 +78,7 @@ Paginação: `?page=1&limit=20` → `{ "data": [...], "page": 1, "limit": 20, "t
 
 ```json
 {
-  "cnpj": "11222333000181", // obrigatório, 14 dígitos
+  "cnpj": "11222333000181", // obrigatório, 14 caracteres (numérico ou alfanumérico), sem máscara
   "razaoSocial": "Minha MEI LTDA", // 2–150
   "inscricaoMunicipal": "123456", // opcional
   "codigoMunicipio": "3550308", // obrigatório, código IBGE de 7 dígitos (São Paulo = 3550308)
@@ -185,7 +185,7 @@ O tomador (cliente) é identificado de uma destas duas formas — **exatamente u
   "descricao": "Consultoria em TI",
   "valor": "150.00",
   "codigoTributacao": "01.01.01",
-  "chaveAcesso": "35503082...50 dígitos",
+  "chaveAcesso": "35503082...50 caracteres (0-9/A-Z)",
   "numeroNfse": "7",
   "rejectionReason": null,
   "cancelledAt": null,
@@ -266,7 +266,7 @@ Cada item: `{ id, occurredAt, action, entityType, entityId, outcome: "SUCCESS" |
 
 A API consulta a BrasilAPI por você (não chame a BrasilAPI direto do front). Todas exigem token, mas funcionam **antes de existir empresa** (onboarding) e com trial vencido.
 
-**`GET /lookup/cnpj?cnpj=`** (com ou sem máscara: espaço, ponto, hífen e barra; letras dão `400`) → dados públicos do CNPJ:
+**`GET /lookup/cnpj?cnpj=`** (com ou sem máscara: espaço, ponto, hífen e barra; CNPJ alfanumérico aceito desde a v0.8.0, caractere fora de `A-Z0-9` dá `400`) → dados públicos do CNPJ:
 
 ```json
 {

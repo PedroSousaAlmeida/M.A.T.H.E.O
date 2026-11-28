@@ -38,10 +38,14 @@ export function isValidCnpj(value: string): boolean {
 /**
  * Normaliza um documento recebido: apara e põe em maiúsculas (CNPJ alfanumérico
  * é guardado e devolvido em maiúsculas, sem máscara). Valor que não é texto
- * passa intacto, para o validador recusar.
+ * passa intacto, para o validador recusar; texto só com espaços também.
  */
 export function normalizeDocument(value: unknown): unknown {
-  return typeof value === 'string' ? value.trim().toUpperCase() : value
+  if (typeof value !== 'string') return value
+  const trimmed = value.trim()
+  // Só espaços fica como veio: virar '' (falsy) esconderia o campo de quem
+  // checa presença (ex.: customerId + tomadorDocumento é conflito).
+  return trimmed ? trimmed.toUpperCase() : value
 }
 
 /** `@Transform` para DTOs: aplica normalizeDocument. */

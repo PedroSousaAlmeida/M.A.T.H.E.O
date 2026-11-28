@@ -164,7 +164,7 @@ export class NationalNfseGateway implements NfseGateway {
     if (!CHAVE_ACESSO_FORMAT.test(chaveAcesso)) {
       throw new NfseRejectedError(
         'INVALID_CHAVE',
-        'chaveAcesso must be 50 digits'
+        'chaveAcesso must have exactly 50 characters (A-Z/0-9)'
       )
     }
   }

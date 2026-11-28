@@ -7,7 +7,7 @@ export class CreateCustomerDto {
   @ApiProperty({
     example: '11444777000161',
     description:
-      'CPF (11) ou CNPJ (14), só dígitos, com dígito verificador válido',
+      'CPF (11 dígitos) ou CNPJ (14 caracteres, numérico ou alfanumérico), sem máscara, com dígito verificador válido; devolvido em maiúsculas',
   })
   @Transform(toDocument)
   @IsCpfOrCnpj()

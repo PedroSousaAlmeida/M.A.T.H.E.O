@@ -339,6 +339,26 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
     expect(cliente.status).toBe(201)
     expect(cliente.body.documento).toBe('9Z8Y7X6W5V4348')
 
+    // PATCH também normaliza para maiúsculas.
+    const outro = await request(server)
+      .post('/api/v0/customers')
+      .set(auth)
+      .send({ documento: '12345678909', nome: 'Cliente CPF' })
+    const patch = await request(server)
+      .patch(`/api/v0/customers/${outro.body.id}`)
+      .set(auth)
+      .send({ documento: 'zc123456789006' })
+    expect(patch.status).toBe(200)
+    expect(patch.body.documento).toBe('ZC123456789006')
+
+    // Busca só com espaços não vira "lista tudo".
+    const soEspacos = await request(server)
+      .get('/api/v0/customers')
+      .query({ search: '   ' })
+      .set(auth)
+    expect(soEspacos.status).toBe(200)
+    expect(soEspacos.body.total).toBe(2)
+
     const duplicado = await request(server)
       .post('/api/v0/customers')
       .set(auth)
@@ -364,15 +384,45 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
       tomadorDocumento: '9Z8Y7X6W5V4348',
     })
 
+    expect(nota.body.chaveAcesso).toMatch(/^[0-9A-Z]{50}$/)
+    expect(nota.body.chaveAcesso).toContain(cnpjAlfa)
+
     const xml = await request(server)
       .get(`/api/v0/invoices/${nota.body.id}/xml`)
       .set(auth)
     expect(xml.status).toBe(200)
+    expect(xml.text).toContain(`<CNPJ>${cnpjAlfa}</CNPJ>`)
+    expect(xml.text).toContain('<CNPJ>9Z8Y7X6W5V4348</CNPJ>')
+
+    const pdf = await request(server)
+      .get(`/api/v0/invoices/${nota.body.id}/pdf`)
+      .set(auth)
+    expect(pdf.status).toBe(200)
+
+    // customerId + tomadorDocumento só com espaços continua sendo conflito (400).
+    const conflito = await request(server)
+      .post('/api/v0/invoices')
+      .set(auth)
+      .send({
+        customerId: cliente.body.id,
+        tomadorDocumento: '   ',
+        descricao: 'Conflito',
+        valor: 10,
+        codigoTributacao: '01.01.01',
+      })
+    expect(conflito.status).toBe(400)
 
     const notas = await request(server)
-      .get('/api/v0/invoices?search=9Z8Y7X')
+      .get('/api/v0/invoices?search=9z8y7x')
       .set(auth)
     expect(notas.body.total).toBe(1)
+
+    const cancelada = await request(server)
+      .post(`/api/v0/invoices/${nota.body.id}/cancel`)
+      .set(auth)
+      .send({ motivo: 'Erro de digitação no valor da nota' })
+    expect(cancelada.status).toBe(200)
+    expect(cancelada.body.status).toBe('CANCELLED')
 
     const lookup = await request(server)
       .get('/api/v0/lookup/cnpj')

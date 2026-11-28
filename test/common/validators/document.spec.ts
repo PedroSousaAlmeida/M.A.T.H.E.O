@@ -7,6 +7,7 @@ import {
   isValidCnpj,
   isValidCpf,
   normalizeDocument,
+  toDocument,
 } from '@/common/validators/document'
 
 describe('isValidCpf / isValidCnpj', () => {
@@ -33,6 +34,14 @@ describe('CNPJ alfanumérico (IN RFB 2.229/2024)', () => {
     expect(isValidCnpj('12ABC34501DE35')).toBe(true)
   })
 
+  it('aceita CNPJ alfanumérico cujo DV dá 0 (resto menor que 2)', () => {
+    expect(isValidCnpj('ZC123456789006')).toBe(true)
+  })
+
+  it('toDocument (o @Transform dos DTOs) normaliza o valor recebido', () => {
+    expect(toDocument({ value: ' 9z8y7x6w5v4348 ' })).toBe('9Z8Y7X6W5V4348')
+  })
+
   it('o CNPJ numérico continua válido pela mesma regra', () => {
     expect(isValidCnpj('11222333000181')).toBe(true)
   })
@@ -48,6 +57,8 @@ describe('CNPJ alfanumérico (IN RFB 2.229/2024)', () => {
   it('normalizeDocument apara e põe em maiúsculas; não mexe em quem não é texto', () => {
     expect(normalizeDocument(' 12abc34501de35 ')).toBe('12ABC34501DE35')
     expect(normalizeDocument(null)).toBeNull()
+    // Só espaços fica como veio: não vira '' (que é falsy) e o validador recusa.
+    expect(normalizeDocument('   ')).toBe('   ')
     expect(normalizeDocument(42)).toBe(42)
   })
 })

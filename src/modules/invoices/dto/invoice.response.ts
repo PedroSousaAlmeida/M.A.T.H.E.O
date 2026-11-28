@@ -27,7 +27,8 @@ export class InvoiceResponseModel {
   @ApiProperty({
     nullable: true,
     example: '35503082...',
-    description: '50-digit access key once ISSUED',
+    description:
+      '50-character access key (0-9/A-Z; letters when the issuer has an alphanumeric CNPJ) once ISSUED',
   })
   chaveAcesso: string | null
   @ApiProperty({ nullable: true, example: '7' }) numeroNfse: string | null
