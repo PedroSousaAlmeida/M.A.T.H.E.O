@@ -62,6 +62,7 @@ export function buildOpenApiConfig() {
     .addTag('customers', 'Tomadores salvos')
     .addTag('invoices', 'Emissão, consulta e cancelamento de NFS-e')
     .addTag('alerts', 'Avisos para o dashboard')
+    .addTag('lookup', 'Consultas públicas (BrasilAPI) para preencher formulários')
     .addTag('audit', 'Extrato de ações da empresa')
     .build()
 }

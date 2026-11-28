@@ -5,10 +5,51 @@ import { SignJWT, generateKeyPair, type CryptoKey } from 'jose'
 import request from 'supertest'
 import { configureApp } from '@/app.setup'
 import { JWKS } from '@/modules/auth/jwks.provider'
+import { LOOKUP_FETCH, type FetchFn } from '@/modules/lookup/brasil-api.client'
 import { PrismaService } from '@/prisma/prisma.service'
 import { createTestPfx } from './helpers/test-certificate'
 
 const E2E_DB = process.env.E2E_DATABASE_URL
+
+// BrasilAPI falsa: nada sai para a rede no e2e.
+const lookupCalls: string[] = []
+const fakeBrasilApi: FetchFn = async (url) => {
+  lookupCalls.push(url)
+  const reply = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    })
+  if (url.endsWith('/cnpj/v1/11222333000181')) {
+    return reply({
+      cnpj: '11222333000181',
+      razao_social: 'E2E MEI 12345678909',
+      descricao_situacao_cadastral: 'ATIVA',
+      opcao_pelo_mei: true,
+      codigo_municipio_ibge: 3550308,
+      municipio: 'SAO PAULO',
+      uf: 'SP',
+      ddd_telefone_1: '11987654321',
+      email: 'E2E@MEI.COM',
+    })
+  }
+  if (url.endsWith('/cnpj/v1/11444777000161'))
+    return reply({ message: 'erro' }, 503)
+  if (url.endsWith('/cep/v2/01310100')) {
+    return reply({
+      cep: '01310100',
+      state: 'SP',
+      city: 'São Paulo',
+      neighborhood: 'Bela Vista',
+      street: 'Avenida Paulista',
+      ibge: { city: '3550308', state: '35' },
+    })
+  }
+  if (url.endsWith('/ibge/municipios/v1/SP')) {
+    return reply([{ nome: 'SAO PAULO', codigo_ibge: '3550308' }])
+  }
+  return reply({ message: 'not found' }, 404)
+}
 const KEYCLOAK_URL = 'http://localhost:8080'
 const KEYCLOAK_REALM = 'matheo-dev'
 const KEYCLOAK_CLIENT_ID = 'matheo-api'
@@ -47,6 +88,8 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(JWKS)
       .useValue(async () => publicKey)
+      .overrideProvider(LOOKUP_FETCH)
+      .useValue(fakeBrasilApi)
       .compile()
     app = moduleRef.createNestApplication()
     configureApp(app)
@@ -131,6 +174,72 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
 
     const alertsRes = await request(app.getHttpServer()).get('/api/v0/alerts')
     expect(alertsRes.status).toBe(401)
+  })
+
+  it('consulta CNPJ, CEP e municípios na BrasilAPI para preencher o onboarding', async () => {
+    // Usuário recém-cadastrado, ainda sem empresa: a consulta é liberada.
+    const auth = {
+      Authorization: `Bearer ${await tokenFor(`e2e-lookup-${Date.now()}`)}`,
+    }
+    const server = app.getHttpServer()
+
+    const semToken = await request(server).get(
+      '/api/v0/lookup/cnpj?cnpj=11222333000181'
+    )
+    expect(semToken.status).toBe(401)
+
+    const cnpj = await request(server)
+      .get('/api/v0/lookup/cnpj')
+      .query({ cnpj: '11.222.333/0001-81' })
+      .set(auth)
+    expect(cnpj.status).toBe(200)
+    expect(cnpj.body).toMatchObject({
+      cnpj: '11222333000181',
+      razaoSocial: 'E2E MEI 12345678909',
+      codigoMunicipio: '3550308',
+      email: 'e2e@mei.com',
+      telefone: '11987654321',
+      mei: { optante: true },
+      alertas: [],
+    })
+
+    lookupCalls.length = 0
+    const invalido = await request(server)
+      .get('/api/v0/lookup/cnpj?cnpj=12345678000199')
+      .set(auth)
+    expect(invalido.status).toBe(400)
+    expect(lookupCalls).toEqual([])
+
+    const desconhecido = await request(server)
+      .get('/api/v0/lookup/cnpj?cnpj=11444777000242')
+      .set(auth)
+    expect(desconhecido.status).toBe(404)
+
+    const fora = await request(server)
+      .get('/api/v0/lookup/cnpj?cnpj=11444777000161')
+      .set(auth)
+    expect(fora.status).toBe(503)
+    expect(fora.body.requestId).toBeString()
+
+    const cep = await request(server)
+      .get('/api/v0/lookup/cep?cep=01310-100')
+      .set(auth)
+    expect(cep.status).toBe(200)
+    expect(cep.body).toMatchObject({ uf: 'SP', codigoMunicipio: '3550308' })
+
+    const municipios = await request(server)
+      .get('/api/v0/lookup/municipios?uf=sp')
+      .set(auth)
+    expect(municipios.status).toBe(200)
+    expect(municipios.body).toEqual({
+      uf: 'SP',
+      municipios: [{ codigo: '3550308', nome: 'SAO PAULO' }],
+    })
+
+    const ufInvalida = await request(server)
+      .get('/api/v0/lookup/municipios?uf=XX')
+      .set(auth)
+    expect(ufInvalida.status).toBe(400)
   })
 
   it('happy path: create company → upload certificate → emit → list → xml → cancel', async () => {
