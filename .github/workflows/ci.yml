@@ -8,6 +8,9 @@ name: CI
 on:
   pull_request:
     branches: [dev, qas, main]
+    # edited: PR empilhado que passa a apontar para dev/qas/main quando a base é
+    # mergeada não gera synchronize; sem isso os checks obrigatórios nunca rodam.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [dev]
   workflow_dispatch:
