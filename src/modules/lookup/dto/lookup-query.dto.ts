@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { Transform } from 'class-transformer'
-import { IsIn, Matches } from 'class-validator'
+import { IsIn, IsInt, Max, Min, Matches } from 'class-validator'
+import { Type } from 'class-transformer'
 import { IsCnpj } from '../../../common/validators/document'
 
 export const UFS = [
@@ -65,4 +66,13 @@ export class MunicipiosQueryDto {
   )
   @IsIn(UFS, { message: 'uf must be a Brazilian state (e.g. SP)' })
   uf: string
+}
+
+export class FeriadosQueryDto {
+  @ApiProperty({ example: 2026, minimum: 1900, maximum: 2199 })
+  @Type(() => Number)
+  @IsInt({ message: 'ano must be an integer year' })
+  @Min(1900)
+  @Max(2199)
+  ano: number
 }

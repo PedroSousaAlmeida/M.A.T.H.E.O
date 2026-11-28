@@ -9,6 +9,8 @@ export class AlertModel {
       'TRIAL_EXPIRED',
       'TRIAL_ENDING',
       'INVOICES_PENDING',
+      'DAS_DUE_SOON',
+      'DAS_DUE_TODAY',
     ],
   })
   code: string

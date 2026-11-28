@@ -45,6 +45,11 @@ const fakeBrasilApi: FetchFn = async (url) => {
       ibge: { city: '3550308', state: '35' },
     })
   }
+  if (url.endsWith('/feriados/v1/2026') || url.endsWith('/feriados/v1/2027')) {
+    return reply([
+      { date: '2026-11-20', name: 'Dia da consciência negra', type: 'national' },
+    ])
+  }
   if (url.endsWith('/ibge/municipios/v1/SP')) {
     return reply([{ nome: 'SAO PAULO', codigo_ibge: '3550308' }])
   }
@@ -250,6 +255,25 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
       municipios: [{ codigo: '3550308', nome: 'SAO PAULO' }],
     })
 
+    const feriados = await request(server)
+      .get('/api/v0/lookup/feriados?ano=2026')
+      .set(auth)
+    expect(feriados.status).toBe(200)
+    expect(feriados.body).toEqual({
+      ano: 2026,
+      feriados: [
+        {
+          data: '2026-11-20',
+          nome: 'Dia da consciência negra',
+          tipo: 'national',
+        },
+      ],
+    })
+    const anoInvalido = await request(server)
+      .get('/api/v0/lookup/feriados?ano=abc')
+      .set(auth)
+    expect(anoInvalido.status).toBe(400)
+
     const ufInvalida = await request(server)
       .get('/api/v0/lookup/municipios?uf=XX')
       .set(auth)
@@ -416,7 +440,12 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
 
     const alertsHealthy = await request(server).get('/api/v0/alerts').set(auth)
     expect(alertsHealthy.status).toBe(200)
-    expect(alertsHealthy.body.alerts).toEqual([])
+    // O lembrete do DAS depende da data de hoje: fora dele, empresa saudável não tem alerta.
+    expect(
+      alertsHealthy.body.alerts.filter(
+        (a: { code: string }) => !a.code.startsWith('DAS_')
+      )
+    ).toEqual([])
 
     const xml = await request(server).get(`/api/v0/invoices/${id}/xml`).set(auth)
     expect(xml.status).toBe(200)

@@ -53,6 +53,14 @@ export interface CepData {
   codigoMunicipio: string | null
 }
 
+export interface FeriadoData {
+  /** `YYYY-MM-DD` */
+  data: string
+  nome: string
+  /** `national` na BrasilAPI */
+  tipo: string
+}
+
 export interface MunicipioData {
   codigo: string
   nome: string
@@ -97,6 +105,10 @@ const cepSchema = z.object({
   street: text,
   ibge: z.object({ city: z.union([z.number(), z.string()]).nullish() }).nullish(),
 })
+
+const feriadosSchema = z.array(
+  z.object({ date: z.string(), name: z.string(), type: z.string() })
+)
 
 const municipiosSchema = z.array(
   z.object({ nome: z.string(), codigo_ibge: z.union([z.string(), z.number()]) })
@@ -208,6 +220,21 @@ export class BrasilApiClient {
     if (list.length === 0) {
       this.logger.warn('BrasilAPI municipios returned no usable entries')
       throw new LookupUnavailableError('BrasilAPI municipios empty')
+    }
+    return list
+  }
+
+  /** Feriados nacionais do ano. Ano já validado: 404 ou lista vazia é falha do provedor. */
+  async feriados(ano: number): Promise<FeriadoData[]> {
+    const raw = await this.get(`/feriados/v1/${ano}`, feriadosSchema, 'feriados')
+    const list = (raw ?? []).flatMap((f) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(f.date) ?
+        [{ data: f.date, nome: f.name.trim(), tipo: f.type }]
+      : []
+    )
+    if (list.length === 0) {
+      this.logger.warn('BrasilAPI feriados returned no usable entries')
+      throw new LookupUnavailableError('BrasilAPI feriados empty')
     }
     return list
   }

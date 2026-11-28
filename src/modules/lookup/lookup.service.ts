@@ -9,6 +9,7 @@ import {
   LookupUnavailableError,
   type CepData,
   type CnpjData,
+  type FeriadoData,
   type MunicipioData,
 } from './brasil-api.client'
 import { TtlCache } from './ttl-cache'
@@ -20,6 +21,7 @@ const TTL = {
   cnpj: 24 * HOUR,
   cep: 7 * 24 * HOUR,
   municipios: 30 * 24 * HOUR,
+  feriados: 30 * 24 * HOUR,
   notFound: HOUR,
 }
 
@@ -49,6 +51,7 @@ export class LookupService {
   private readonly cnpjCache: TtlCache<CnpjData | null>
   private readonly cepCache: TtlCache<CepData | null>
   private readonly municipiosCache: TtlCache<MunicipioData[]>
+  private readonly feriadosCache: TtlCache<FeriadoData[]>
 
   constructor(
     private readonly client: BrasilApiClient,
@@ -57,6 +60,7 @@ export class LookupService {
     this.cnpjCache = new TtlCache(5000, now)
     this.cepCache = new TtlCache(5000, now)
     this.municipiosCache = new TtlCache(30, now)
+    this.feriadosCache = new TtlCache(20, now)
   }
 
   async cnpj(cnpj: string): Promise<CnpjLookup> {
@@ -85,6 +89,20 @@ export class LookupService {
       const municipios = await this.client.municipios(uf)
       this.municipiosCache.set(uf, municipios, TTL.municipios)
       return { uf, municipios }
+    } catch (error) {
+      throw unavailable(error)
+    }
+  }
+
+  /** Feriados nacionais do ano; só resultado válido entra no cache. */
+  async feriados(ano: number): Promise<{ ano: number; feriados: FeriadoData[] }> {
+    const key = String(ano)
+    const hit = this.feriadosCache.get(key)
+    if (hit) return { ano, feriados: hit }
+    try {
+      const feriados = await this.client.feriados(ano)
+      this.feriadosCache.set(key, feriados, TTL.feriados)
+      return { ano, feriados }
     } catch (error) {
       throw unavailable(error)
     }

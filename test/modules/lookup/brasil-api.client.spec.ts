@@ -280,4 +280,32 @@ describe('BrasilApiClient', () => {
       )
     }
   })
+
+  it('lista os feriados nacionais do ano, descartando datas fora do formato', async () => {
+    const { api, calls } = client(() =>
+      json([
+        {
+          date: '2026-11-20',
+          name: 'Dia da consciência negra',
+          type: 'national',
+        },
+        { date: 'amanhã', name: 'quebrado', type: 'national' },
+        { date: '2026-12-25', name: 'Natal', type: 'national' },
+      ])
+    )
+    expect(await api.feriados(2026)).toEqual([
+      { data: '2026-11-20', nome: 'Dia da consciência negra', tipo: 'national' },
+      { data: '2026-12-25', nome: 'Natal', tipo: 'national' },
+    ])
+    expect(calls[0]).toBe('https://brasilapi.test/api/feriados/v1/2026')
+  })
+
+  it('feriados: lista vazia ou 404 para um ano válido é indisponibilidade', async () => {
+    for (const resposta of [() => json([]), () => json({ message: 'x' }, 404)]) {
+      const { api } = client(resposta)
+      await expect(api.feriados(2026)).rejects.toBeInstanceOf(
+        LookupUnavailableError
+      )
+    }
+  })
 })

@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import { CompaniesService } from '../companies/companies.service'
+import { DasService, type CurrentDas } from '../das/das.service'
 import { InvoicesService } from '../invoices/invoices.service'
 
 export type AlertSeverity = 'info' | 'warning' | 'critical'
@@ -11,6 +12,8 @@ export interface Alert {
     | 'TRIAL_EXPIRED'
     | 'TRIAL_ENDING'
     | 'INVOICES_PENDING'
+    | 'DAS_DUE_SOON'
+    | 'DAS_DUE_TODAY'
   severity: AlertSeverity
   message: string
   data?: Record<string, unknown>
@@ -19,14 +22,18 @@ export interface Alert {
 export const CERTIFICATE_EXPIRING_DAYS = 30
 export const TRIAL_ENDING_DAYS = 5
 export const PENDING_STALE_MINUTES = 10
+export const DAS_DUE_SOON_DAYS = 5
 const ORDER: Record<AlertSeverity, number> = { critical: 0, warning: 1, info: 2 }
 const DAY = 24 * 3600 * 1000
 
 @Injectable()
 export class AlertsService {
+  private readonly logger = new Logger(AlertsService.name)
+
   constructor(
     private readonly companies: CompaniesService,
-    private readonly invoices: InvoicesService
+    private readonly invoices: InvoicesService,
+    private readonly das: DasService
   ) {}
 
   async forUser(userId: string): Promise<{ alerts: Alert[] }> {
@@ -95,7 +102,67 @@ export class AlertsService {
       })
     }
 
+    const dasAlert = await this.dasAlert()
+    if (dasAlert) alerts.push(dasAlert)
+
     alerts.sort((a, b) => ORDER[a.severity] - ORDER[b.severity])
     return { alerts }
   }
+
+  /** Lembrete do DAS-MEI; uma falha aqui nunca derruba os outros alertas. */
+  private async dasAlert(): Promise<Alert | undefined> {
+    let das: CurrentDas
+    try {
+      das = await this.das.current()
+    } catch (error) {
+      this.logger.warn(
+        `DAS reminder skipped: ${error instanceof Error ? error.message : String(error)}`
+      )
+      return undefined
+    }
+    if (das.diasRestantes > DAS_DUE_SOON_DAYS || das.diasRestantes < 0) return
+    const competencia = competenciaLabel(das.competencia)
+    const vencimento = brDate(das.vencimento)
+    const quando =
+      das.diasRestantes === 0 ?
+        `vence hoje (${vencimento})`
+      : `vence em ${vencimento} (em ${das.diasRestantes} dia${das.diasRestantes === 1 ? '' : 's'})`
+    const ressalva =
+      das.feriadosConsiderados ? '' : (
+        ' Não foi possível conferir os feriados: se essa data for feriado, o vencimento passa para o próximo dia útil.'
+      )
+    return {
+      code: das.diasRestantes === 0 ? 'DAS_DUE_TODAY' : 'DAS_DUE_SOON',
+      severity: das.diasRestantes === 0 ? 'critical' : 'warning',
+      message: `O DAS de ${competencia} ${quando}. Pague pelo PGMEI ou pelo app MEI.${ressalva}`,
+      data: { ...das },
+    }
+  }
+}
+
+const MESES = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+]
+
+/** `2026-10` → `outubro/2026` */
+function competenciaLabel(competencia: string): string {
+  const [ano, mes] = competencia.split('-').map(Number)
+  return `${MESES[mes - 1]}/${ano}`
+}
+
+/** `2026-11-23` → `23/11/2026` */
+function brDate(date: string): string {
+  const [ano, mes, dia] = date.split('-')
+  return `${dia}/${mes}/${ano}`
 }

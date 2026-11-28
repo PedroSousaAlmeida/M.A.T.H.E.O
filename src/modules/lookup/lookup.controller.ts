@@ -13,11 +13,13 @@ import { AllowExpiredTrial } from '../companies/allow-expired-trial.decorator'
 import {
   CepLookupQueryDto,
   CnpjLookupQueryDto,
+  FeriadosQueryDto,
   MunicipiosQueryDto,
 } from './dto/lookup-query.dto'
 import {
   CepLookupResponseModel,
   CnpjLookupResponseModel,
+  FeriadosResponseModel,
   MunicipiosResponseModel,
 } from './dto/lookup.response'
 import { LookupService } from './lookup.service'
@@ -68,5 +70,15 @@ export class LookupController {
   @unavailable
   municipios(@Query() query: MunicipiosQueryDto) {
     return this.lookup.municipios(query.uf)
+  }
+
+  @Get('feriados')
+  @ApiOperation({
+    summary: 'Feriados nacionais do ano (para calendário e vencimentos)',
+  })
+  @ApiOkResponse({ type: FeriadosResponseModel })
+  @unavailable
+  feriados(@Query() query: FeriadosQueryDto) {
+    return this.lookup.feriados(query.ano)
   }
 }
