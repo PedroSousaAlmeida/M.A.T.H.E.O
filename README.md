@@ -134,6 +134,17 @@ UPDATE companies SET plan = 'ACTIVE' WHERE cnpj = '...';
 
 `GET /api/v0/alerts` devolve `{ alerts: [{ code, severity, message, data }] }` sobre a empresa do usuário logado, ordenado `critical` → `warning` → `info`: certificado ausente/vencido/a vencer em 30 dias, trial vencido/a vencer em 5 dias, e notas `PENDING` paradas há mais de 10 minutos sem confirmação do fisco. Liberado mesmo com trial vencido.
 
+## Consultas públicas (BrasilAPI)
+
+`GET /api/v0/lookup/cnpj?cnpj=`, `/lookup/cep?cep=` e `/lookup/municipios?uf=` consultam a [BrasilAPI](https://brasilapi.com.br) (pública, sem chave) para o front preencher o onboarding e o cadastro de tomador:
+
+- **CNPJ:** razão social, `codigoMunicipio` (IBGE, 7 dígitos, o mesmo formato do `POST /companies`), e-mail, telefone, endereço, situação cadastral, MEI/Simples e CNAE principal. Os sócios (QSA) não são repassados.
+- **Avisos que nunca bloqueiam:** `CNPJ_INACTIVE`, `CNPJ_EXCLUDED_FROM_MEI`, `CNPJ_NOT_MEI` e `CNPJ_MUNICIPALITY_UNKNOWN`. A base da BrasilAPI vem dos dados abertos da Receita e pode estar defasada: uma MEI recém-aberta pode ainda não aparecer. Opção e exclusão do MEI na mesma data (artefato da base) contam como nunca ter sido MEI.
+- **Erros:** documento inválido → `400`, sem chamar a BrasilAPI; não encontrado → `404`; BrasilAPI fora do ar ou lenta (timeout `BRASILAPI_TIMEOUT_MS`, padrão 5 s) → `503`, e o front libera o preenchimento manual.
+- **Cache em memória:** CNPJ 24 h, CEP 7 dias, municípios 30 dias, "não encontrado" 1 h. Falha não fica em cache.
+- **Privacidade:** o documento vai na query string, que o access log descarta, e não aparece em log de erro. Rate limit de 20/min no CNPJ e 30/min no CEP por cliente.
+- **Acesso:** liberado para quem ainda não tem empresa (onboarding) e com trial vencido, porque só lê dado público.
+
 ## Validação de documento (CPF/CNPJ)
 
 `CreateCompanyDto.cnpj`, `CreateCustomerDto.documento`/`UpdateCustomerDto.documento` e `CreateInvoiceDto.tomadorDocumento` validam o **dígito verificador** de CPF/CNPJ (mod-11), não só formato/tamanho — sequências com todos os dígitos iguais também são rejeitadas. Documento inválido → `400` com mensagem citando o campo (`"<campo> must be a valid CPF or CNPJ"` / `"<campo> must be a valid CNPJ"`).

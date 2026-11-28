@@ -653,6 +653,83 @@
       ]
     },
     {
+      "name": "Lookup",
+      "item": [
+        {
+          "name": "GET /lookup/cnpj — dados públicos do CNPJ",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/lookup/cnpj?cnpj=11222333000181",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "lookup",
+                "cnpj"
+              ],
+              "query": [
+                {
+                  "key": "cnpj",
+                  "value": "11222333000181"
+                }
+              ]
+            },
+            "description": "Consulta a BrasilAPI para preencher o onboarding (POST /companies) ou o tomador. Aceita com ou sem mascara. Devolve razaoSocial, codigoMunicipio (IBGE 7 digitos), email, telefone, endereco, mei/simples e alertas (CNPJ_INACTIVE, CNPJ_EXCLUDED_FROM_MEI, CNPJ_NOT_MEI, CNPJ_MUNICIPALITY_UNKNOWN), que nunca bloqueiam. 404 = CNPJ desconhecido; 503 = BrasilAPI fora (preencher na mao). Liberado sem empresa e com trial vencido."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /lookup/cep — endereco e IBGE da cidade",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/lookup/cep?cep=01310100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "lookup",
+                "cep"
+              ],
+              "query": [
+                {
+                  "key": "cep",
+                  "value": "01310100"
+                }
+              ]
+            },
+            "description": "Endereco e codigo IBGE da cidade a partir do CEP (com ou sem mascara). 404 = CEP inexistente; 503 = BrasilAPI fora."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /lookup/municipios — municipios da UF",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/lookup/municipios?uf=SP",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "lookup",
+                "municipios"
+              ],
+              "query": [
+                {
+                  "key": "uf",
+                  "value": "SP"
+                }
+              ]
+            },
+            "description": "Lista { uf, municipios: [{ codigo, nome }] } com o codigo IBGE de 7 digitos, para o seletor de municipio."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Cleanup",
       "item": [
         {
