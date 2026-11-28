@@ -73,6 +73,7 @@ export class LookupController {
   }
 
   @Get('feriados')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Feriados nacionais do ano (para calendário e vencimentos)',
   })

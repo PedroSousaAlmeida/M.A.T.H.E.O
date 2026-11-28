@@ -596,7 +596,7 @@
                 "alerts"
               ]
             },
-            "description": "Avisos calculados sobre a empresa logada: certificado ausente/vencido/a vencer, trial vencido/a vencer, notas PENDING paradas ha mais de 10 min. Resposta { alerts: [{ code, severity, message, data }] }, ordenada critical > warning > info. Liberado com trial vencido."
+            "description": "Avisos calculados sobre a empresa logada: certificado ausente/vencido/a vencer, trial vencido/a vencer, notas PENDING paradas ha mais de 10 min e lembrete do DAS-MEI (DAS_DUE_SOON nos 5 dias antes, DAS_DUE_TODAY no dia; vencimento no dia 20 ajustado para dia util pelos feriados nacionais). Resposta { alerts: [{ code, severity, message, data }] }, ordenada critical > warning > info. Liberado com trial vencido."
           },
           "response": []
         }

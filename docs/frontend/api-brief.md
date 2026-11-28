@@ -61,7 +61,7 @@ Um MEI (microempreendedor) cadastra sua empresa e o certificado digital uma vez,
 | 409    | já existe empresa para o usuário; CNPJ já usado; documento de cliente já cadastrado; cancelar nota que não está `ISSUED`; emissão concorrente | mensagem direta                                                                        |
 | 422    | certificado ausente/vencido/inválido; **nota rejeitada pelo fisco** (`details.code`, `details.reason`)                                        | destacar o motivo; oferecer corrigir e reemitir                                        |
 | 402    | trial de 30 dias vencido, em rota bloqueada (`details.trialEndsAt`) — ver seção 5.1 para quais rotas                                          | tela de planos                                                                         |
-| 429    | limite de requisições (60/min geral, 10/min para emitir, 20/min em `/lookup/cnpj`, 30/min em `/lookup/cep`)                                   | aguardar                                                                               |
+| 429    | limite de requisições (60/min geral, 10/min para emitir, 20/min em `/lookup/cnpj` e `/lookup/feriados`, 30/min em `/lookup/cep`)              | aguardar                                                                               |
 | 502    | API Nacional fora do ar — nota fica `PENDING`                                                                                                 | avisar "tente de novo em instantes"; a nota aparece na lista como pendente             |
 | 503    | Keycloak/JWKS inacessível; em `/lookup/*`, BrasilAPI fora do ar ou lenta                                                                      | tela de erro genérica; em `/lookup/*`, **não** bloqueie: libere o preenchimento manual |
 | 500    | erro interno                                                                                                                                  | tela de erro genérica                                                                  |
@@ -312,7 +312,7 @@ A API consulta a BrasilAPI por você (não chame a BrasilAPI direto do front). T
 
 **`GET /lookup/cep?cep=`** (com ou sem máscara) → `{ cep, uf, cidade, bairro, logradouro, codigoMunicipio }`, com `codigoMunicipio` no formato IBGE. `400` CEP inválido, `404` CEP inexistente, `503` fora do ar, `429` acima de 30 por minuto.
 
-**`GET /lookup/feriados?ano=2026`** → `{ ano, feriados: [{ data, nome, tipo }] }` com os feriados nacionais (`data` em `YYYY-MM-DD`), para calendário. `400` ano inválido (1900 a 2199), `503` fora do ar. O vencimento do DAS já vem calculado no alerta, não precisa calcular no front.
+**`GET /lookup/feriados?ano=2026`** → `{ ano, feriados: [{ data, nome, tipo }] }` com os feriados nacionais (`data` em `YYYY-MM-DD`), para calendário. `400` ano inválido (só 4 dígitos, de 1900 a 2199), `503` fora do ar, `429` acima de 20 por minuto. O vencimento do DAS já vem calculado no alerta, não precisa calcular no front.
 
 **`GET /lookup/municipios?uf=SP`** → `{ uf, municipios: [{ codigo, nome }] }`, para o seletor de município (o `codigo` vai direto no `codigoMunicipio`). `400` UF inválida, `503` fora do ar. Cacheável no front: a lista quase nunca muda.
 

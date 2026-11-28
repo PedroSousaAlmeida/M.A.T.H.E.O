@@ -249,4 +249,17 @@ describe('LookupService', () => {
     }
     expect(client.feriados).toHaveBeenCalledTimes(2)
   })
+
+  it('girar todos os anos aceitos (1900 a 2199) não expulsa o ano corrente do cache', async () => {
+    const { service, client } = build({
+      feriados: mock(async (ano: number) => [
+        { data: `${ano}-01-01`, nome: 'Ano novo', tipo: 'national' },
+      ]),
+    })
+    await service.feriados(2026)
+    for (let ano = 1900; ano <= 2199; ano++) await service.feriados(ano)
+    const chamadas = client.feriados.mock.calls.length
+    await service.feriados(2026)
+    expect(client.feriados.mock.calls.length).toBe(chamadas)
+  })
 })

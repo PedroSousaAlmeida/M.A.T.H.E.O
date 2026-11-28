@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import {
-  dasCycle,
-  dasDueDate,
-  saoPauloDate,
-  yearsFor,
-} from '@/modules/das/das-calendar'
+import { dasCycle, dasDueDate, saoPauloDate } from '@/modules/das/das-calendar'
 
 const feriados2026 = new Set([
   '2026-02-16',
@@ -79,12 +74,5 @@ describe('saoPauloDate', () => {
     // 02:00 UTC de 21/11 ainda é 20/11 em São Paulo (UTC-3)
     expect(saoPauloDate(new Date('2026-11-21T02:00:00Z'))).toBe('2026-11-20')
     expect(saoPauloDate(new Date('2026-11-21T03:00:00Z'))).toBe('2026-11-21')
-  })
-})
-
-describe('yearsFor', () => {
-  it('em dezembro precisa dos feriados do ano seguinte; nos outros meses, só do ano', () => {
-    expect(yearsFor('2026-11-28')).toEqual([2026])
-    expect(yearsFor('2026-12-28')).toEqual([2026, 2027])
   })
 })

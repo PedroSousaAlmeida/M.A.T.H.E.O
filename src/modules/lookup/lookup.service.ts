@@ -16,6 +16,11 @@ import { TtlCache } from './ttl-cache'
 
 export const LOOKUP_CLOCK = Symbol('LOOKUP_CLOCK')
 
+/** Faixa de anos aceita em GET /lookup/feriados. */
+export const FERIADOS_ANO_MIN = 1900
+export const FERIADOS_ANO_MAX = 2199
+const FERIADOS_ANOS = FERIADOS_ANO_MAX - FERIADOS_ANO_MIN + 1
+
 const HOUR = 3600_000
 const TTL = {
   cnpj: 24 * HOUR,
@@ -60,7 +65,9 @@ export class LookupService {
     this.cnpjCache = new TtlCache(5000, now)
     this.cepCache = new TtlCache(5000, now)
     this.municipiosCache = new TtlCache(30, now)
-    this.feriadosCache = new TtlCache(20, now)
+    // Cobre todos os anos aceitos pela rota (1900 a 2199): girar anos não expulsa
+    // o ano corrente, que o GET /alerts de todos os usuários usa.
+    this.feriadosCache = new TtlCache(FERIADOS_ANOS, now)
   }
 
   async cnpj(cnpj: string): Promise<CnpjLookup> {

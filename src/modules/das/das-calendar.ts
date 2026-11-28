@@ -85,9 +85,3 @@ export function saoPauloDate(now: Date): string {
     day: '2-digit',
   }).format(now)
 }
-
-/** Anos cujos feriados o cálculo de `today` pode precisar. */
-export function yearsFor(today: string): number[] {
-  const ano = Number(today.slice(0, 4))
-  return today.slice(5, 7) === '12' ? [ano, ano + 1] : [ano]
-}

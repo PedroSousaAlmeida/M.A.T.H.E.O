@@ -5,6 +5,7 @@ import { SignJWT, generateKeyPair, type CryptoKey } from 'jose'
 import request from 'supertest'
 import { configureApp } from '@/app.setup'
 import { JWKS } from '@/modules/auth/jwks.provider'
+import { DAS_CLOCK } from '@/modules/das/das.service'
 import { LOOKUP_FETCH, type FetchFn } from '@/modules/lookup/brasil-api.client'
 import { PrismaService } from '@/prisma/prisma.service'
 import { createTestPfx } from './helpers/test-certificate'
@@ -45,9 +46,15 @@ const fakeBrasilApi: FetchFn = async (url) => {
       ibge: { city: '3550308', state: '35' },
     })
   }
-  if (url.endsWith('/feriados/v1/2026') || url.endsWith('/feriados/v1/2027')) {
+  const feriado = url.match(/\/feriados\/v1\/(\d{4})$/)
+  if (feriado) {
+    // Todo ano tem o 20/11 (Consciência Negra) como feriado nacional.
     return reply([
-      { date: '2026-11-20', name: 'Dia da consciência negra', type: 'national' },
+      {
+        date: `${feriado[1]}-11-20`,
+        name: 'Dia da consciência negra',
+        type: 'national',
+      },
     ])
   }
   if (url.endsWith('/ibge/municipios/v1/SP')) {
@@ -95,6 +102,9 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
       .useValue(async () => publicKey)
       .overrideProvider(LOOKUP_FETCH)
       .useValue(fakeBrasilApi)
+      // Relógio fixo do lembrete do DAS: 18/11/2026 → DAS de outubro vence 23/11 (20/11 é feriado).
+      .overrideProvider(DAS_CLOCK)
+      .useValue(() => new Date('2026-11-18T15:00:00Z'))
       .compile()
     app = moduleRef.createNestApplication()
     configureApp(app)
@@ -269,10 +279,13 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
         },
       ],
     })
-    const anoInvalido = await request(server)
-      .get('/api/v0/lookup/feriados?ano=abc')
-      .set(auth)
-    expect(anoInvalido.status).toBe(400)
+    for (const ano of ['abc', '2026.0', '0x7ea', '2.026e3', '', '1899', '2200']) {
+      const anoInvalido = await request(server)
+        .get('/api/v0/lookup/feriados')
+        .query({ ano })
+        .set(auth)
+      expect(anoInvalido.status).toBe(400)
+    }
 
     const ufInvalida = await request(server)
       .get('/api/v0/lookup/municipios?uf=XX')
@@ -440,12 +453,21 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
 
     const alertsHealthy = await request(server).get('/api/v0/alerts').set(auth)
     expect(alertsHealthy.status).toBe(200)
-    // O lembrete do DAS depende da data de hoje: fora dele, empresa saudável não tem alerta.
-    expect(
-      alertsHealthy.body.alerts.filter(
-        (a: { code: string }) => !a.code.startsWith('DAS_')
-      )
-    ).toEqual([])
+    // Empresa saudável: o único alerta é o lembrete do DAS (relógio fixo em 18/11/2026).
+    expect(alertsHealthy.body.alerts).toEqual([
+      {
+        code: 'DAS_DUE_SOON',
+        severity: 'warning',
+        message:
+          'O DAS de outubro/2026 vence em 23/11/2026 (em 5 dias). Pague pelo PGMEI ou pelo app MEI.',
+        data: {
+          competencia: '2026-10',
+          vencimento: '2026-11-23',
+          diasRestantes: 5,
+          feriadosConsiderados: true,
+        },
+      },
+    ])
 
     const xml = await request(server).get(`/api/v0/invoices/${id}/xml`).set(auth)
     expect(xml.status).toBe(200)

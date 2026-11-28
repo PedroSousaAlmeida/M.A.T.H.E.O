@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common'
 import { LookupModule } from '../lookup/lookup.module'
-import { DasService } from './das.service'
+import { DAS_CLOCK, DasService } from './das.service'
 
 @Module({
   imports: [LookupModule],
-  providers: [DasService],
+  providers: [DasService, { provide: DAS_CLOCK, useValue: () => new Date() }],
   exports: [DasService],
 })
 export class DasModule {}
