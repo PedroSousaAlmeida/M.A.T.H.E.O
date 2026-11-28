@@ -1,6 +1,7 @@
 name: Release
 
-# Merge qas → main: cria a tag oficial vX.Y.Z + GitHub Release. Não faz deploy
+# Merge qas → main: roda o CI no commit da main e cria a tag oficial vX.Y.Z +
+# GitHub Release. Não faz deploy
 # (produção é sempre manual, Pipeline Padrão). Se a tag já existe, só confere
 # que ela aponta para a mesma versão.
 on:
@@ -15,8 +16,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
   release:
     name: Tag e Release
+    needs: ci
     runs-on: ubuntu-latest
     permissions:
       contents: write

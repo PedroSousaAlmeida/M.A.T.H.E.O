@@ -34,8 +34,13 @@ jobs:
         run: |
           set -euo pipefail
           VERSION=$(jq -r .version package.json)
+          # Versão já lançada: back-merge main → qas sem trabalho novo, ou hotfix/**
+          # recém-criado antes do bump de patch. Não há rc a criar, e não é erro
+          # (o bump de PRs para qas/main é cobrado pelo job "Bump de versão" do CI).
           if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
-            echo "::error::v$VERSION já foi lançada; faça o bump na dev antes de promover para qas"; exit 1
+            echo "::notice::v$VERSION já foi lançada; nenhum rc criado (faça o bump para gerar um rc)"
+            echo "v$VERSION já lançada: nenhum rc criado." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           N=$(( $(git tag -l "v$VERSION-rc.*" | wc -l) + 1 ))
           TAG="v$VERSION-rc.$N"
