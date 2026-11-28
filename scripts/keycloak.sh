@@ -28,14 +28,35 @@ running() {
 }
 
 ensure_java() {
-  if [ -z "${JAVA_HOME:-}" ] && [ -d /opt/homebrew/opt/openjdk@21 ]; then
-    export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+  if [ -z "${JAVA_HOME:-}" ]; then
+    # Homebrew no Apple Silicon e no Intel
+    for candidate in /opt/homebrew/opt/openjdk@21 /usr/local/opt/openjdk@21; do
+      if [ -d "$candidate" ]; then
+        export JAVA_HOME="$candidate"
+        break
+      fi
+    done
   fi
   local java="${JAVA_HOME:+$JAVA_HOME/bin/}java"
-  if ! "$java" -version >/dev/null 2>&1; then
-    echo "Java 21+ não encontrado. No macOS: brew install openjdk@21" >&2
+  local major
+  major="$("$java" -version 2>&1 | awk -F'"' '/version/ {split($2, v, "."); print v[1]; exit}' || true)"
+  if ! [[ "$major" =~ ^[0-9]+$ ]] || [ "$major" -lt 21 ]; then
+    echo "Keycloak $KC_VERSION precisa de Java 21+ (encontrado: ${major:-nenhum}). No macOS: brew install openjdk@21" >&2
     exit 1
   fi
+}
+
+sha1_check() {
+  # sha1sum no Linux, shasum no macOS
+  if command -v sha1sum >/dev/null 2>&1; then
+    sha1sum -c - >/dev/null
+  else
+    shasum -a 1 -c - >/dev/null
+  fi
+}
+
+port_in_use() {
+  curl -s -o /dev/null --max-time 2 "http://localhost:$KC_PORT/" 2>/dev/null
 }
 
 install() {
@@ -47,7 +68,11 @@ install() {
   curl -sSfL -o "$BASE_DIR/$tarball" "$url"
   local expected
   expected="$(curl -sSfL "$url.sha1" | awk '{print $1}')"
-  echo "$expected  $BASE_DIR/$tarball" | shasum -a 1 -c - >/dev/null
+  if ! echo "$expected  $BASE_DIR/$tarball" | sha1_check; then
+    rm -f "$BASE_DIR/$tarball"
+    echo "Checksum do Keycloak não confere; download descartado" >&2
+    exit 1
+  fi
   tar -xzf "$BASE_DIR/$tarball" -C "$BASE_DIR"
   rm "$BASE_DIR/$tarball"
 }
@@ -56,6 +81,10 @@ start() {
   if running; then
     echo "Keycloak já está rodando (pid $(cat "$PID_FILE")) em http://localhost:$KC_PORT"
     return
+  fi
+  if port_in_use; then
+    echo "A porta $KC_PORT já está em uso (outro Keycloak, ou o serviço do docker-compose?). Pare-o ou use KEYCLOAK_PORT." >&2
+    exit 1
   fi
   ensure_java
   install
@@ -90,14 +119,29 @@ stop() {
     rm -f "$PID_FILE"
     return
   fi
-  local pid
+  local pid pids
   pid="$(cat "$PID_FILE")"
-  # kc.sh executa o java como filho: derruba o grupo inteiro.
-  pkill -TERM -P "$pid" 2>/dev/null || true
-  kill -TERM "$pid" 2>/dev/null || true
-  for _ in $(seq 1 20); do
-    kill -0 "$pid" 2>/dev/null || break
+  # kc.sh executa o java como filho: espera o wrapper E o java saírem.
+  pids="$pid $(pgrep -P "$pid" 2>/dev/null | tr '\n' ' ')"
+  # shellcheck disable=SC2086
+  kill -TERM $pids 2>/dev/null || true
+  for _ in $(seq 1 30); do
+    alive=false
+    for p in $pids; do kill -0 "$p" 2>/dev/null && alive=true; done
+    $alive || break
     sleep 1
+  done
+  if $alive; then
+    echo "Keycloak não saiu em 30s; forçando (SIGKILL)" >&2
+    # shellcheck disable=SC2086
+    kill -KILL $pids 2>/dev/null || true
+    sleep 1
+  fi
+  for p in $pids; do
+    if kill -0 "$p" 2>/dev/null; then
+      echo "Não consegui parar o processo $p; o pid continua em $PID_FILE" >&2
+      exit 1
+    fi
   done
   rm -f "$PID_FILE"
   echo "Keycloak parado"

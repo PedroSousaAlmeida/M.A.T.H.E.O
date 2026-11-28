@@ -12,6 +12,7 @@ import {
   type CryptoKey,
   type JWTPayload,
   type JWTVerifyGetKey,
+  errors as joseErrors,
 } from 'jose'
 import type { Env } from '@/config/env'
 import { JwtAuthGuard } from '@/modules/auth/jwt-auth.guard'
@@ -169,6 +170,13 @@ describe('JwtAuthGuard (Keycloak)', () => {
     )
   })
 
+  it('recusa access token do realm emitido para outro client (audience errada)', async () => {
+    const { ctx } = contextFor(`Bearer ${await token({ audience: 'account' })}`)
+    await expect(buildGuard().canActivate(ctx)).rejects.toBeInstanceOf(
+      UnauthorizedException
+    )
+  })
+
   it('recusa token com a audience certa mas typ diferente de Bearer', async () => {
     const { ctx } = contextFor(
       `Bearer ${await token({ claims: { typ: 'Refresh' } })}`
@@ -206,5 +214,34 @@ describe('JwtAuthGuard (Keycloak)', () => {
     await expect(
       buildGuard({ jwks: failingJwks }).canActivate(ctx)
     ).rejects.toBeInstanceOf(ServiceUnavailableException)
+  })
+
+  it('responde 503 (e não 401) quando o JWKS dá timeout ou o Keycloak devolve erro', async () => {
+    const indisponiveis: Error[] = [
+      new joseErrors.JWKSTimeout(),
+      new joseErrors.JOSEError(
+        'Expected 200 OK from the JSON Web Key Set HTTP response'
+      ),
+      new joseErrors.JWKSInvalid(),
+    ]
+    for (const erro of indisponiveis) {
+      const jwks: JWTVerifyGetKey = async () => {
+        throw erro
+      }
+      const { ctx } = contextFor(`Bearer ${await token()}`)
+      await expect(buildGuard({ jwks }).canActivate(ctx)).rejects.toBeInstanceOf(
+        ServiceUnavailableException
+      )
+    }
+  })
+
+  it('chave que não existe no JWKS continua 401', async () => {
+    const jwks: JWTVerifyGetKey = async () => {
+      throw new joseErrors.JWKSNoMatchingKey()
+    }
+    const { ctx } = contextFor(`Bearer ${await token()}`)
+    await expect(buildGuard({ jwks }).canActivate(ctx)).rejects.toBeInstanceOf(
+      UnauthorizedException
+    )
   })
 })

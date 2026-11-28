@@ -67,7 +67,7 @@ export class JwtAuthGuard implements CanActivate {
       if (error instanceof UnauthorizedException) {
         throw error
       }
-      if (error instanceof joseErrors.JOSEError) {
+      if (error instanceof joseErrors.JOSEError && !isJwksUnavailable(error)) {
         this.logger.debug(`Token rejected: ${error.code ?? error.name}`)
         throw new UnauthorizedException('Invalid token')
       }
@@ -78,4 +78,17 @@ export class JwtAuthGuard implements CanActivate {
       throw new ServiceUnavailableException('Token verification unavailable')
     }
   }
+}
+
+/**
+ * Falha ao buscar as chaves (timeout, HTTP != 200, corpo inválido) é
+ * indisponibilidade do Keycloak, não token ruim: responde 503 para o front não
+ * deslogar o usuário. O jose usa um JOSEError genérico para HTTP != 200.
+ */
+function isJwksUnavailable(error: InstanceType<typeof joseErrors.JOSEError>) {
+  return (
+    error instanceof joseErrors.JWKSTimeout ||
+    error instanceof joseErrors.JWKSInvalid ||
+    error.code === joseErrors.JOSEError.code
+  )
 }
