@@ -79,4 +79,16 @@ describe('validateEnv', () => {
       /KEYCLOAK_REALM/
     )
   })
+
+  it('BrasilAPI tem URL e timeout padrão, e recusa timeout que não é número positivo', () => {
+    const env = validateEnv(valid)
+    expect(env.BRASILAPI_URL).toBe('https://brasilapi.com.br/api')
+    expect(env.BRASILAPI_TIMEOUT_MS).toBe(5000)
+    expect(
+      validateEnv({ ...valid, BRASILAPI_TIMEOUT_MS: '1500' }).BRASILAPI_TIMEOUT_MS
+    ).toBe(1500)
+    expect(() => validateEnv({ ...valid, BRASILAPI_TIMEOUT_MS: '0' })).toThrow(
+      /BRASILAPI_TIMEOUT_MS/
+    )
+  })
 })

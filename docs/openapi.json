@@ -1840,12 +1840,334 @@
           "alerts"
         ]
       }
+    },
+    "/api/v0/lookup/cnpj": {
+      "get": {
+        "operationId": "LookupController_cnpj",
+        "parameters": [
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "query",
+            "description": "CNPJ, com ou sem máscara; o dígito verificador é conferido",
+            "schema": {
+              "example": "11222333000181",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CnpjLookupResponseModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Company not registered yet, or resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BrasilAPI fora do ar ou lenta: o front deve liberar o preenchimento manual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
+          }
+        ],
+        "summary": "Dados públicos de um CNPJ, para preencher o onboarding ou o tomador",
+        "tags": [
+          "lookup"
+        ]
+      }
+    },
+    "/api/v0/lookup/cep": {
+      "get": {
+        "operationId": "LookupController_cep",
+        "parameters": [
+          {
+            "name": "cep",
+            "required": true,
+            "in": "query",
+            "description": "CEP, com ou sem máscara",
+            "schema": {
+              "example": "01310100",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CepLookupResponseModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Company not registered yet, or resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BrasilAPI fora do ar ou lenta: o front deve liberar o preenchimento manual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
+          }
+        ],
+        "summary": "Endereço e código IBGE da cidade a partir do CEP",
+        "tags": [
+          "lookup"
+        ]
+      }
+    },
+    "/api/v0/lookup/municipios": {
+      "get": {
+        "operationId": "LookupController_municipios",
+        "parameters": [
+          {
+            "name": "uf",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "SP",
+              "type": "string",
+              "enum": [
+                "AC",
+                "AL",
+                "AM",
+                "AP",
+                "BA",
+                "CE",
+                "DF",
+                "ES",
+                "GO",
+                "MA",
+                "MG",
+                "MS",
+                "MT",
+                "PA",
+                "PB",
+                "PE",
+                "PI",
+                "PR",
+                "RJ",
+                "RN",
+                "RO",
+                "RR",
+                "RS",
+                "SC",
+                "SE",
+                "SP",
+                "TO"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MunicipiosResponseModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Company not registered yet, or resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BrasilAPI fora do ar ou lenta: o front deve liberar o preenchimento manual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
+          }
+        ],
+        "summary": "Municípios da UF com o código IBGE (7 dígitos)",
+        "tags": [
+          "lookup"
+        ]
+      }
     }
   },
   "info": {
     "title": "MATHEO NFS-e API",
     "description": "Emissor de NFS-e para MEI. Todas as rotas exigem o access token do Keycloak (Bearer, audience matheo-api), exceto /health e esta documentação. Erros seguem { statusCode, message, details?, requestId }. Ver docs/frontend/api-brief.md para fluxos e estados.",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "contact": {}
   },
   "tags": [
@@ -1868,6 +2190,10 @@
     {
       "name": "alerts",
       "description": "Avisos para o dashboard"
+    },
+    {
+      "name": "lookup",
+      "description": "Consultas públicas (BrasilAPI) para preencher formulários"
     },
     {
       "name": "audit",
@@ -2721,6 +3047,288 @@
         },
         "required": [
           "alerts"
+        ]
+      },
+      "RegimeModel": {
+        "type": "object",
+        "properties": {
+          "optante": {
+            "type": "boolean"
+          },
+          "dataOpcao": {
+            "type": "string",
+            "nullable": true,
+            "example": "2021-03-10"
+          },
+          "dataExclusao": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          }
+        },
+        "required": [
+          "optante",
+          "dataOpcao",
+          "dataExclusao"
+        ]
+      },
+      "EnderecoModel": {
+        "type": "object",
+        "properties": {
+          "cep": {
+            "type": "string",
+            "nullable": true,
+            "example": "01310100"
+          },
+          "logradouro": {
+            "type": "string",
+            "nullable": true,
+            "example": "AVENIDA PAULISTA"
+          },
+          "numero": {
+            "type": "string",
+            "nullable": true,
+            "example": "1000"
+          },
+          "complemento": {
+            "type": "string",
+            "nullable": true,
+            "example": "SALA 1"
+          },
+          "bairro": {
+            "type": "string",
+            "nullable": true,
+            "example": "BELA VISTA"
+          }
+        },
+        "required": [
+          "cep",
+          "logradouro",
+          "numero",
+          "complemento",
+          "bairro"
+        ]
+      },
+      "CnaeModel": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "example": "6201501"
+          },
+          "descricao": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "codigo",
+          "descricao"
+        ]
+      },
+      "LookupAlertModel": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "CNPJ_INACTIVE",
+              "CNPJ_EXCLUDED_FROM_MEI",
+              "CNPJ_NOT_MEI",
+              "CNPJ_MUNICIPALITY_UNKNOWN"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "warning",
+              "info"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "example": "A Receita Federal não mostra este CNPJ como MEI."
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "situacaoCadastral": "BAIXADA"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "message"
+        ]
+      },
+      "CnpjLookupResponseModel": {
+        "type": "object",
+        "properties": {
+          "cnpj": {
+            "type": "string",
+            "example": "11222333000181"
+          },
+          "razaoSocial": {
+            "type": "string",
+            "example": "JOAO DA SILVA 12345678909"
+          },
+          "nomeFantasia": {
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoCadastral": {
+            "type": "string",
+            "nullable": true,
+            "example": "ATIVA"
+          },
+          "mei": {
+            "$ref": "#/components/schemas/RegimeModel"
+          },
+          "simples": {
+            "$ref": "#/components/schemas/RegimeModel"
+          },
+          "codigoMunicipio": {
+            "type": "string",
+            "nullable": true,
+            "example": "3550308",
+            "description": "Código IBGE (7 dígitos): o mesmo do codigoMunicipio da empresa"
+          },
+          "municipio": {
+            "type": "string",
+            "nullable": true,
+            "example": "SAO PAULO"
+          },
+          "uf": {
+            "type": "string",
+            "nullable": true,
+            "example": "SP"
+          },
+          "endereco": {
+            "$ref": "#/components/schemas/EnderecoModel"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "telefone": {
+            "type": "string",
+            "nullable": true,
+            "description": "10 ou 11 dígitos, pronto para o campo telefone"
+          },
+          "cnaePrincipal": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CnaeModel"
+              }
+            ]
+          },
+          "naturezaJuridica": {
+            "type": "string",
+            "nullable": true
+          },
+          "alertas": {
+            "description": "Avisos para mostrar ao usuário. Nunca bloqueiam: a base pública pode estar defasada.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LookupAlertModel"
+            }
+          }
+        },
+        "required": [
+          "cnpj",
+          "razaoSocial",
+          "nomeFantasia",
+          "situacaoCadastral",
+          "mei",
+          "simples",
+          "codigoMunicipio",
+          "municipio",
+          "uf",
+          "endereco",
+          "email",
+          "telefone",
+          "cnaePrincipal",
+          "naturezaJuridica",
+          "alertas"
+        ]
+      },
+      "CepLookupResponseModel": {
+        "type": "object",
+        "properties": {
+          "cep": {
+            "type": "string",
+            "example": "01310100"
+          },
+          "uf": {
+            "type": "string",
+            "example": "SP"
+          },
+          "cidade": {
+            "type": "string",
+            "example": "São Paulo"
+          },
+          "bairro": {
+            "type": "string",
+            "nullable": true
+          },
+          "logradouro": {
+            "type": "string",
+            "nullable": true
+          },
+          "codigoMunicipio": {
+            "type": "string",
+            "nullable": true,
+            "example": "3550308"
+          }
+        },
+        "required": [
+          "cep",
+          "uf",
+          "cidade",
+          "bairro",
+          "logradouro",
+          "codigoMunicipio"
+        ]
+      },
+      "MunicipioModel": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "example": "3550308"
+          },
+          "nome": {
+            "type": "string",
+            "example": "SAO PAULO"
+          }
+        },
+        "required": [
+          "codigo",
+          "nome"
+        ]
+      },
+      "MunicipiosResponseModel": {
+        "type": "object",
+        "properties": {
+          "uf": {
+            "type": "string",
+            "example": "SP"
+          },
+          "municipios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MunicipioModel"
+            }
+          }
+        },
+        "required": [
+          "uf",
+          "municipios"
         ]
       }
     }

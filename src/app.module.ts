@@ -8,6 +8,7 @@ import { validateEnv } from './config/env'
 import { AlertsModule } from './modules/alerts/alerts.module'
 import { AuditModule } from './modules/audit/audit.module'
 import { AuthModule } from './modules/auth/auth.module'
+import { LookupModule } from './modules/lookup/lookup.module'
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard'
 import { RolesGuard } from './modules/auth/roles.guard'
 import { CompaniesModule } from './modules/companies/companies.module'
@@ -30,6 +31,7 @@ import { PrismaModule } from './prisma/prisma.module'
     CustomersModule,
     InvoicesModule,
     AlertsModule,
+    LookupModule,
   ],
   providers: [
     // throttle first so unauthenticated floods are rate-limited before JWKS work

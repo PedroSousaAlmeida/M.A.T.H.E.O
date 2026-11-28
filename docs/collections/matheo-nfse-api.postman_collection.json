@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "MATHEO NFS-e API",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "description": "Backend emissor de NFS-e para MEI. Todas as rotas ficam sob {{baseUrl}} (= http://localhost:3000/api/v0). Exceto /health, todas exigem o access token do Keycloak. A collection ja vem com OAuth 2.0 (Authorization Code + PKCE) apontando para o realm de dev (client publico matheo-postman, sem secret): suba o Keycloak (bun run keycloak:start), abra Authorization na collection e clique em 'Get New Access Token'. Usuario de dev: dev@matheo.local / matheo-dev. A versao desta collection (info.version) acompanha a versao do package.json.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -647,6 +647,83 @@
               ]
             },
             "description": "Extrato de acoes (auditoria) da empresa logada, paginado, mais recentes primeiro. Cada item: { id, occurredAt, action, entityType, entityId, outcome, statusCode, metadata, requestId } (sem ip/userAgent, que ficam so no banco). Liberado com trial vencido."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Lookup",
+      "item": [
+        {
+          "name": "GET /lookup/cnpj — dados públicos do CNPJ",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/lookup/cnpj?cnpj=11222333000181",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "lookup",
+                "cnpj"
+              ],
+              "query": [
+                {
+                  "key": "cnpj",
+                  "value": "11222333000181"
+                }
+              ]
+            },
+            "description": "Consulta a BrasilAPI para preencher o onboarding (POST /companies) ou o tomador. Aceita com ou sem mascara. Devolve razaoSocial, codigoMunicipio (IBGE 7 digitos), email, telefone, endereco, mei/simples e alertas (CNPJ_INACTIVE, CNPJ_EXCLUDED_FROM_MEI, CNPJ_NOT_MEI, CNPJ_MUNICIPALITY_UNKNOWN), que nunca bloqueiam. 404 = CNPJ desconhecido; 503 = BrasilAPI fora (preencher na mao). Liberado sem empresa e com trial vencido."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /lookup/cep — endereco e IBGE da cidade",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/lookup/cep?cep=01310100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "lookup",
+                "cep"
+              ],
+              "query": [
+                {
+                  "key": "cep",
+                  "value": "01310100"
+                }
+              ]
+            },
+            "description": "Endereco e codigo IBGE da cidade a partir do CEP (com ou sem mascara). 404 = CEP inexistente; 503 = BrasilAPI fora."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /lookup/municipios — municipios da UF",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/lookup/municipios?uf=SP",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "lookup",
+                "municipios"
+              ],
+              "query": [
+                {
+                  "key": "uf",
+                  "value": "SP"
+                }
+              ]
+            },
+            "description": "Lista { uf, municipios: [{ codigo, nome }] } com o codigo IBGE de 7 digitos, para o seletor de municipio."
           },
           "response": []
         }

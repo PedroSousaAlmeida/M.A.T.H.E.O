@@ -16,6 +16,9 @@ const schema = z
     KEYCLOAK_CLIENT_ID: z.string().min(1),
     // Só quando a API roda num container: endereço interno para buscar as chaves.
     KEYCLOAK_JWKS_URL: z.url().optional(),
+    // BrasilAPI (consulta pública de CNPJ, CEP e municípios IBGE)
+    BRASILAPI_URL: z.url().default('https://brasilapi.com.br/api'),
+    BRASILAPI_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
     CERT_ENCRYPTION_KEY: z
       .string()
       .regex(
