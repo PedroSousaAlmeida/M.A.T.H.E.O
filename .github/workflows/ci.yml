@@ -107,7 +107,7 @@ jobs:
       - name: docs/openapi.json está atualizado
         run: |
           bun run openapi:export
-          git diff --exit-code -- docs/openapi.json || (echo '::error::docs/openapi.json is stale — run `bun run openapi:export` and commit' && exit 1)
+          git diff --exit-code -- docs/openapi.json || (echo "::error::docs/openapi.json is stale - run 'bun run openapi:export' and commit" && exit 1)
 
   # Quebrar o Dockerfile aparece no PR, não no release. Sobe o container contra
   # um Postgres de serviço (o CMD roda as migrations) e confere o /health.
