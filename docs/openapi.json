@@ -2162,12 +2162,111 @@
           "lookup"
         ]
       }
+    },
+    "/api/v0/lookup/feriados": {
+      "get": {
+        "operationId": "LookupController_feriados",
+        "parameters": [
+          {
+            "name": "ano",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minimum": 1900,
+              "maximum": 2199,
+              "example": 2026,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeriadosResponseModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Company not registered yet, or resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BrasilAPI fora do ar ou lenta: o front deve liberar o preenchimento manual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
+          }
+        ],
+        "summary": "Feriados nacionais do ano (para calendário e vencimentos)",
+        "tags": [
+          "lookup"
+        ]
+      }
     }
   },
   "info": {
     "title": "MATHEO NFS-e API",
     "description": "Emissor de NFS-e para MEI. Todas as rotas exigem o access token do Keycloak (Bearer, audience matheo-api), exceto /health e esta documentação. Erros seguem { statusCode, message, details?, requestId }. Ver docs/frontend/api-brief.md para fluxos e estados.",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "contact": {}
   },
   "tags": [
@@ -3004,7 +3103,9 @@
               "CERTIFICATE_EXPIRING",
               "TRIAL_EXPIRED",
               "TRIAL_ENDING",
-              "INVOICES_PENDING"
+              "INVOICES_PENDING",
+              "DAS_DUE_SOON",
+              "DAS_DUE_TODAY"
             ]
           },
           "severity": {
@@ -3329,6 +3430,47 @@
         "required": [
           "uf",
           "municipios"
+        ]
+      },
+      "FeriadoModel": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "example": "2026-11-20"
+          },
+          "nome": {
+            "type": "string",
+            "example": "Dia da consciência negra"
+          },
+          "tipo": {
+            "type": "string",
+            "example": "national"
+          }
+        },
+        "required": [
+          "data",
+          "nome",
+          "tipo"
+        ]
+      },
+      "FeriadosResponseModel": {
+        "type": "object",
+        "properties": {
+          "ano": {
+            "type": "number",
+            "example": 2026
+          },
+          "feriados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeriadoModel"
+            }
+          }
+        },
+        "required": [
+          "ano",
+          "feriados"
         ]
       }
     }
