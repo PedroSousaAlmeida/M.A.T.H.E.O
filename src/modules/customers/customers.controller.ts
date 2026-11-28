@@ -31,7 +31,7 @@ import { ListCustomersDto } from './dto/list-customers.dto'
 import { UpdateCustomerDto } from './dto/update-customer.dto'
 
 @ApiTags('customers')
-@ApiBearerAuth('logto')
+@ApiBearerAuth('keycloak')
 @ApiCommonErrors()
 @Controller('customers')
 export class CustomersController {

@@ -43,21 +43,24 @@ async function fetchKeys(getKey: JWTVerifyGetKey): Promise<void> {
   }
 }
 
-describe('jwksProvider', () => {
-  it('sem LOGTO_JWKS_URL busca as chaves em <LOGTO_ENDPOINT>/oidc/jwks', async () => {
+describe('jwksProvider (Keycloak)', () => {
+  it('sem KEYCLOAK_JWKS_URL busca as chaves no endpoint de certs do realm', async () => {
     hits.length = 0
-    await fetchKeys(build({ LOGTO_ENDPOINT: baseUrl }))
-    expect(hits).toEqual(['/oidc/jwks'])
+    await fetchKeys(
+      build({ KEYCLOAK_URL: baseUrl, KEYCLOAK_REALM: 'matheo-dev' })
+    )
+    expect(hits).toEqual(['/realms/matheo-dev/protocol/openid-connect/certs'])
   })
 
-  it('com LOGTO_JWKS_URL usa a URL informada', async () => {
+  it('com KEYCLOAK_JWKS_URL usa a URL informada (rede interna do container)', async () => {
     hits.length = 0
     await fetchKeys(
       build({
-        LOGTO_ENDPOINT: 'http://nao-usado.invalid',
-        LOGTO_JWKS_URL: `${baseUrl}/internal/jwks`,
+        KEYCLOAK_URL: 'http://nao-usado.invalid',
+        KEYCLOAK_REALM: 'matheo-dev',
+        KEYCLOAK_JWKS_URL: `${baseUrl}/interno/certs`,
       })
     )
-    expect(hits).toEqual(['/internal/jwks'])
+    expect(hits).toEqual(['/interno/certs'])
   })
 })

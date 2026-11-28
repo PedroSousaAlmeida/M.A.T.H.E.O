@@ -1,8 +1,8 @@
 {
   "info": {
     "name": "MATHEO NFS-e API",
-    "version": "0.4.1",
-    "description": "Backend emissor de NFS-e para MEI. Todas as rotas ficam sob {{baseUrl}} (= http://localhost:3000/api/v0). Exceto /health, todas exigem access token do Logto. A collection ja vem com OAuth 2.0 (Authorization Code + PKCE) apontando para o Logto: preencha logtoClientId/logtoClientSecret no environment, abra Authorization na collection e clique em 'Get New Access Token'. O parametro resource={{apiResource}} e obrigatorio para o Logto emitir um JWT com aud correto (sem ele o token e opaco e a API responde 401). A versao desta collection (info.version) acompanha a versao do package.json.",
+    "version": "0.5.0",
+    "description": "Backend emissor de NFS-e para MEI. Todas as rotas ficam sob {{baseUrl}} (= http://localhost:3000/api/v0). Exceto /health, todas exigem o access token do Keycloak. A collection ja vem com OAuth 2.0 (Authorization Code + PKCE) apontando para o realm de dev (client publico matheo-postman, sem secret): suba o Keycloak (bun run keycloak:start), abra Authorization na collection e clique em 'Get New Access Token'. Usuario de dev: dev@matheo.local / matheo-dev. A versao desta collection (info.version) acompanha a versao do package.json.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -15,22 +15,17 @@
       },
       {
         "key": "authUrl",
-        "value": "{{logtoEndpoint}}/oidc/auth",
+        "value": "{{keycloakUrl}}/realms/{{keycloakRealm}}/protocol/openid-connect/auth",
         "type": "string"
       },
       {
         "key": "accessTokenUrl",
-        "value": "{{logtoEndpoint}}/oidc/token",
+        "value": "{{keycloakUrl}}/realms/{{keycloakRealm}}/protocol/openid-connect/token",
         "type": "string"
       },
       {
         "key": "clientId",
-        "value": "{{logtoClientId}}",
-        "type": "string"
-      },
-      {
-        "key": "clientSecret",
-        "value": "{{logtoClientSecret}}",
+        "value": "{{keycloakClientId}}",
         "type": "string"
       },
       {
@@ -40,7 +35,7 @@
       },
       {
         "key": "scope",
-        "value": "openid profile offline_access",
+        "value": "openid profile email",
         "type": "string"
       },
       {
@@ -60,37 +55,13 @@
       },
       {
         "key": "tokenName",
-        "value": "logto-access-token",
+        "value": "keycloak-access-token",
         "type": "string"
       },
       {
         "key": "addTokenTo",
         "value": "header",
         "type": "string"
-      },
-      {
-        "key": "authRequestParams",
-        "value": [
-          {
-            "key": "resource",
-            "value": "{{apiResource}}",
-            "enabled": true,
-            "sendIn": "queryParams"
-          }
-        ],
-        "type": "any"
-      },
-      {
-        "key": "tokenRequestParams",
-        "value": [
-          {
-            "key": "resource",
-            "value": "{{apiResource}}",
-            "enabled": true,
-            "sendIn": "body"
-          }
-        ],
-        "type": "any"
       }
     ]
   },
@@ -100,28 +71,27 @@
       "value": "http://localhost:3000/api/v0"
     },
     {
-      "key": "logtoEndpoint",
-      "value": "http://localhost:3001"
-    },
-    {
-      "key": "apiResource",
-      "value": "https://api.matheo.local"
-    },
-    {
-      "key": "logtoClientId",
-      "value": ""
-    },
-    {
-      "key": "logtoClientSecret",
-      "value": ""
-    },
-    {
       "key": "invoiceId",
       "value": ""
     },
     {
       "key": "customerId",
       "value": ""
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "keycloakRealm",
+      "value": "matheo-dev",
+      "type": "string"
+    },
+    {
+      "key": "keycloakClientId",
+      "value": "matheo-postman",
+      "type": "string"
     }
   ],
   "item": [

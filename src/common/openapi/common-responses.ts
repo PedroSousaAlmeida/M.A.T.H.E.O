@@ -17,7 +17,7 @@ export function ApiCommonErrors() {
     }),
     ApiUnauthorizedResponse({
       type: ErrorResponse,
-      description: 'Missing or invalid Logto token',
+      description: 'Missing or invalid Keycloak access token',
     }),
     ApiPaymentRequiredResponse({
       type: ErrorResponse,

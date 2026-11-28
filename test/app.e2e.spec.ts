@@ -9,8 +9,9 @@ import { PrismaService } from '@/prisma/prisma.service'
 import { createTestPfx } from './helpers/test-certificate'
 
 const E2E_DB = process.env.E2E_DATABASE_URL
-const LOGTO_ENDPOINT = 'http://localhost:3001'
-const API_RESOURCE = 'https://api.matheo.local'
+const KEYCLOAK_URL = 'http://localhost:8080'
+const KEYCLOAK_REALM = 'matheo-dev'
+const KEYCLOAK_CLIENT_ID = 'matheo-api'
 
 describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
   let app: INestApplication
@@ -21,10 +22,10 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
   const cnpj = '11222333000181'
 
   const tokenFor = (sub: string) =>
-    new SignJWT({})
-      .setProtectedHeader({ alg: 'ES384' })
-      .setIssuer(`${LOGTO_ENDPOINT}/oidc`)
-      .setAudience(API_RESOURCE)
+    new SignJWT({ typ: 'Bearer', realm_access: { roles: ['user'] } })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setIssuer(`${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}`)
+      .setAudience([KEYCLOAK_CLIENT_ID, 'account'])
       .setSubject(sub)
       .setIssuedAt()
       .setExpirationTime('1h')
@@ -32,12 +33,13 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
 
   beforeAll(async () => {
     process.env.DATABASE_URL = E2E_DB
-    process.env.LOGTO_ENDPOINT = LOGTO_ENDPOINT
-    process.env.LOGTO_API_RESOURCE = API_RESOURCE
+    process.env.KEYCLOAK_URL = KEYCLOAK_URL
+    process.env.KEYCLOAK_REALM = KEYCLOAK_REALM
+    process.env.KEYCLOAK_CLIENT_ID = KEYCLOAK_CLIENT_ID
     process.env.CERT_ENCRYPTION_KEY =
       process.env.CERT_ENCRYPTION_KEY ?? 'ab'.repeat(32)
     process.env.NFSE_ENV = 'fake'
-    ;({ privateKey, publicKey } = await generateKeyPair('ES384'))
+    ;({ privateKey, publicKey } = await generateKeyPair('RS256'))
 
     // Imported lazily: loading AppModule evaluates ConfigModule.forRoot({ validate }) immediately,
     // which must only happen after the env above is set (and never when the suite is skipped).
@@ -95,7 +97,7 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
         '/api/v0/audit-logs',
       ])
     )
-    expect(docs.body.components.securitySchemes.logto.scheme).toBe('bearer')
+    expect(docs.body.components.securitySchemes.keycloak.scheme).toBe('bearer')
 
     const preflight = await request(app.getHttpServer())
       .options('/api/v0/invoices')
@@ -195,6 +197,34 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
       .set(auth)
     expect(searched.status).toBe(200)
     expect(searched.body.total).toBe(1)
+
+    // PATCH de cliente: null limpa email/telefone; null em documento/nome é 400 (e não 500).
+    const customerPhone = await request(server)
+      .patch(`/api/v0/customers/${customerId}`)
+      .set(auth)
+      .send({ telefone: '11988887777' })
+    expect(customerPhone.status).toBe(200)
+    expect(customerPhone.body).toMatchObject({
+      email: 'fin@cliente.com',
+      telefone: '11988887777',
+    })
+    const customerCleared = await request(server)
+      .patch(`/api/v0/customers/${customerId}`)
+      .set(auth)
+      .send({ email: null, telefone: null })
+    expect(customerCleared.status).toBe(200)
+    expect(customerCleared.body).toMatchObject({
+      email: null,
+      telefone: null,
+      nome: 'Empresa Cliente',
+    })
+    for (const field of ['documento', 'nome']) {
+      const nulled = await request(server)
+        .patch(`/api/v0/customers/${customerId}`)
+        .set(auth)
+        .send({ [field]: null })
+      expect(nulled.status).toBe(400)
+    }
 
     const byCustomer = await request(server)
       .post('/api/v0/invoices')
@@ -330,6 +360,36 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
       .set(auth)
       .send({ telefone: '11999998888' })
     expect(updateAfterExpiry.status).toBe(200)
+
+    // PATCH com null limpa os campos opcionais; nos obrigatórios, null é 400 (e não 500).
+    const filled = await request(server)
+      .patch('/api/v0/companies/me')
+      .set(auth)
+      .send({ email: 'mei@exemplo.com', inscricaoMunicipal: '999' })
+    expect(filled.status).toBe(200)
+    expect(filled.body).toMatchObject({
+      email: 'mei@exemplo.com',
+      inscricaoMunicipal: '999',
+      telefone: '11999998888',
+    })
+    const cleared = await request(server)
+      .patch('/api/v0/companies/me')
+      .set(auth)
+      .send({ email: null, inscricaoMunicipal: null, telefone: null })
+    expect(cleared.status).toBe(200)
+    expect(cleared.body).toMatchObject({
+      email: null,
+      inscricaoMunicipal: null,
+      telefone: null,
+      razaoSocial: 'E2E LTDA',
+    })
+    for (const field of ['razaoSocial', 'codigoMunicipio']) {
+      const nulled = await request(server)
+        .patch('/api/v0/companies/me')
+        .set(auth)
+        .send({ [field]: null })
+      expect(nulled.status).toBe(400)
+    }
 
     const alertsExpired = await request(server).get('/api/v0/alerts').set(auth)
     expect(alertsExpired.status).toBe(200)

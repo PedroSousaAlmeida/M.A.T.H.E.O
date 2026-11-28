@@ -4,9 +4,18 @@ const schema = z
   .object({
     PORT: z.coerce.number().int().positive().default(3000),
     DATABASE_URL: z.url(),
-    LOGTO_ENDPOINT: z.url(),
-    LOGTO_JWKS_URL: z.url().optional(),
-    LOGTO_API_RESOURCE: z.string().min(1),
+    // Keycloak (Autenticacao e Autorizacao do vault): a app não sobe sem eles.
+    KEYCLOAK_URL: z.url(),
+    KEYCLOAK_REALM: z
+      .string()
+      .regex(
+        /^[a-z0-9][a-z0-9-]*$/,
+        'KEYCLOAK_REALM must contain only lowercase letters, digits and hyphens'
+      ),
+    // Audience exigida no access token (o client da API no realm).
+    KEYCLOAK_CLIENT_ID: z.string().min(1),
+    // Só quando a API roda num container: endereço interno para buscar as chaves.
+    KEYCLOAK_JWKS_URL: z.url().optional(),
     CERT_ENCRYPTION_KEY: z
       .string()
       .regex(

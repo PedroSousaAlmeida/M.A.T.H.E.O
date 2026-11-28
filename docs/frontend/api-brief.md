@@ -9,14 +9,14 @@ Um MEI (microempreendedor) cadastra sua empresa e o certificado digital uma vez,
 ## 2. Arquitetura que o frontend enxerga
 
 ```
-[Frontend SPA] --login--> [Logto] (identidade: cadastro, login, senha, social)
+[Frontend SPA] --login--> [Keycloak] (identidade: cadastro, login, senha)
       |                       |
-      |  Bearer JWT (aud = https://api.matheo.local)
+      |  Bearer JWT (aud contém matheo-api)
       v
 [API NestJS]  http://localhost:3000/api/v0
 ```
 
-- **Logto** cuida de cadastro e login. O frontend nunca lida com senha: redireciona para o Logto (SDK `@logto/react`, `@logto/vue` ou `@logto/browser`) e recebe um _access token_ para o **API resource** `https://api.matheo.local`.
+- **Keycloak** cuida de cadastro e login (OIDC). O frontend nunca lida com senha: redireciona para o Keycloak (Authorization Code + PKCE S256, client público `matheo-frontend`, ex.: `oidc-client-ts`) e recebe um _access token_ cujo `aud` já contém `matheo-api`.
 - A API só valida o token. O `sub` do token identifica o usuário. **1 usuário = 1 empresa** nesta versão.
 - Todas as rotas ficam sob **`/api/v0`**. Todas exigem `Authorization: Bearer <token>`, exceto `GET /health`.
 - `GET /health` (público) devolve `{ status, version, stage, apiVersion, environment, nfseEnv, commit, runtime, uptimeSeconds, timestamp, checks.database }` — o front pode mostrar `version`/`stage` no rodapé e usar `status` (`ok`/`degraded`, HTTP 200/503) numa página de status.
@@ -26,16 +26,16 @@ Um MEI (microempreendedor) cadastra sua empresa e o certificado digital uma vez,
 - **Swagger UI:** `GET /api/v0/docs` · **OpenAPI 3 JSON:** `GET /api/v0/docs-json` — ambos públicos. O mesmo documento está versionado em **`docs/openapi.json`** (o CI garante que está em dia). Desde a v0.3.2 ele descreve **requests e responses** de todas as rotas (`CompanyResponseModel`, `InvoiceResponseModel`, `CustomerResponseModel`, `AlertsResponseModel`, `AuditLogResponseModel`, `HealthResponseModel`, paginação e `ErrorResponse`), então o codegen (`openapi-typescript`, `orval`) gera os tipos de resposta também — não precisa escrever schemas à mão; se quiser validar em runtime, gere os schemas Zod a partir do JSON (`openapi-zod-client`). Gere o client tipado a partir do JSON (`openapi-typescript` / `orval` / `openapi-fetch`) em vez de escrever tipos à mão; este brief continua sendo a referência de **fluxos, estados e UX**, o OpenAPI é a referência de **contratos**.
 - **CORS:** a API libera as origens de `CORS_ORIGINS` (dev: `http://localhost:5173`). Se o front rodar em outra porta, ajuste o `.env` da API. Headers expostos: `x-request-id`, `Content-Disposition`.
 
-### 2.1 Configuração do Logto para a SPA
+### 2.1 Configuração do Keycloak para a SPA (desde a v0.5.0)
 
-No console do Logto (dev: http://localhost:3002):
-
-1. _Applications → Create → Single-page app_ (React/Vue/Vanilla). Redirect URI: a URL do front (ex.: `http://localhost:5173/callback`). Post sign-out URI: `http://localhost:5173`.
-2. Ao inicializar o SDK, informe o resource: `resources: ['https://api.matheo.local']`, `scopes: ['openid', 'profile', 'email', 'offline_access']`.
-3. Para chamar a API: `const token = await logto.getAccessToken('https://api.matheo.local')`. Sem o `resource` o Logto devolve token opaco e a API responde 401.
-4. Cadastro self-service: _Sign-in experience → Sign-up and sign-in_ (e-mail/username + senha; social opcional).
-
-Ambientes: `LOGTO_ENDPOINT` (dev `http://localhost:3001`), issuer `${LOGTO_ENDPOINT}/oidc`.
+- **Issuer:** `http://localhost:8080/realms/matheo-dev` (discovery em `/.well-known/openid-configuration`). Suba com `bun run keycloak:start` no repo do back (sem Docker) ou `docker compose up -d keycloak`.
+- **Client:** `matheo-frontend`, público, PKCE S256. Redirect `http://localhost:5173/callback`, post-logout `http://localhost:5173`, web origin `http://localhost:5173`, front-channel logout ligado.
+- **Scopes:** `openid profile email`. Não precisa de `resource` nem de scope extra: um audience mapper no client já põe `matheo-api` no `aud` do access token.
+- **Mande para a API só o access token.** O ID token é recusado com 401, porque o `aud` é o `matheo-frontend` e o `typ` é `ID`.
+- **Cadastro self-service:** ligado. O botão "Criar conta" pode abrir o login com `prompt=create`, que o Keycloak 26.8 suporta (está em `prompt_values_supported`), ou o endpoint `/protocol/openid-connect/registrations`. Em dev não há verificação de e-mail.
+- **Usuário de dev:** `dev@matheo.local` / `matheo-dev`.
+- **Roles:** `realm_access.roles` traz `user` para toda conta. A API não exige role em nenhuma rota hoje, então não condicione telas por role.
+- O realm está versionado no back em `keycloak/matheo-dev-realm.json`.
 
 ## 3. Convenções da API
 
@@ -63,7 +63,7 @@ Ambientes: `LOGTO_ENDPOINT` (dev `http://localhost:3001`), issuer `${LOGTO_ENDPO
 | 402    | trial de 30 dias vencido, em rota bloqueada (`details.trialEndsAt`) — ver seção 5.1 para quais rotas                                          | tela de planos                                                             |
 | 429    | limite de requisições (60/min geral, 10/min para emitir)                                                                                      | aguardar                                                                   |
 | 502    | API Nacional fora do ar — nota fica `PENDING`                                                                                                 | avisar "tente de novo em instantes"; a nota aparece na lista como pendente |
-| 503    | Logto/JWKS inacessível                                                                                                                        | tela de erro genérica                                                      |
+| 503    | Keycloak/JWKS inacessível                                                                                                                     | tela de erro genérica                                                      |
 | 500    | erro interno                                                                                                                                  | tela de erro genérica                                                      |
 
 Paginação: `?page=1&limit=20` → `{ "data": [...], "page": 1, "limit": 20, "total": 37 }`.
@@ -262,10 +262,10 @@ Cada item: `{ id, occurredAt, action, entityType, entityId, outcome: "SUCCESS" |
 
 ## 5. Registro, onboarding e o "gate" por estado
 
-O Logto só sabe **quem** a pessoa é. Quem ela é **como MEI** (CNPJ, município, certificado) o app pergunta uma única vez, na tela de onboarding ("complete seu cadastro"). O front decide qual tela mostrar olhando o **estado** devolvido pela API — não existe permissão especial no Logto.
+O Keycloak só sabe **quem** a pessoa é. Quem ela é **como MEI** (CNPJ, município, certificado) o app pergunta uma única vez, na tela de onboarding ("complete seu cadastro"). O front decide qual tela mostrar olhando o **estado** devolvido pela API — não existe permissão especial no Keycloak.
 
 ```
-[Landing] → "Criar conta" → tela do Logto (e-mail+senha ou social) → token
+[Landing] → "Criar conta" → tela do Keycloak (e-mail+senha, `prompt=create`) → token
     → GET /companies/me
          ├─ 404 ───────────────────────→ ONBOARDING (obrigatório; nada mais funciona sem empresa)
          └─ 200 ┬─ hasCertificate=false → DASHBOARD com aviso fixo "cadastre seu certificado"
@@ -275,7 +275,7 @@ O Logto só sabe **quem** a pessoa é. Quem ela é **como MEI** (CNPJ, municípi
 
 Regras:
 
-- **Onboarding em 2 passos**: (1) dados da empresa → `POST /companies` — cria a empresa e **inicia o trial de 30 dias** (o trial conta a partir daqui, não do registro no Logto); (2) certificado → `PUT /companies/me/certificate`. O passo 2 **pode ser pulado** ("fazer depois"): o usuário entra no app e cadastra o `.pfx` quando tiver, pelo aviso do dashboard ou pela tela Empresa.
+- **Onboarding em 2 passos**: (1) dados da empresa → `POST /companies` — cria a empresa e **inicia o trial de 30 dias** (o trial conta a partir daqui, não do registro no Keycloak); (2) certificado → `PUT /companies/me/certificate`. O passo 2 **pode ser pulado** ("fazer depois"): o usuário entra no app e cadastra o `.pfx` quando tiver, pelo aviso do dashboard ou pela tela Empresa.
 - Enquanto `GET /companies/me` for 404, todas as rotas de nota respondem 404 — o front deve manter o usuário no onboarding.
 - Trial vencido (`plan: "TRIAL"` e `trialEndsAt` no passado): bloqueia **criar/alterar** coisas (emitir nota, criar/editar/excluir cliente); consultar, baixar e cancelar continuam. O front mostra "X dias restantes" no dashboard (ou o alerta `TRIAL_ENDING`/`TRIAL_EXPIRED` de `GET /alerts`, seção 4.5) e a tela de planos ao receber `402`.
 
@@ -292,7 +292,7 @@ Ou seja: a empresa nunca fica "presa" sem conseguir ver ou baixar o que já emit
 
 ## 6. Fluxos de tela sugeridos
 
-1. **Landing → Login/Cadastro** (Logto hospeda a tela; o front só redireciona).
+1. **Landing → Login/Cadastro** (Keycloak hospeda a tela; o front só redireciona).
 2. **Onboarding** (primeiro acesso, `GET /companies/me` = 404): passo 1 dados da empresa (`POST /companies`); passo 2 certificado (`PUT .../certificate`, arrastar `.pfx` + senha) com opção "fazer depois".
 3. **Dashboard**: total emitido no mês, últimas notas, alerta de certificado (ausente / vence em X dias), atalho "Nova nota".
 4. **Nova nota**: formulário dos 6 campos acima; ao enviar mostra loading ("enviando ao fisco…"), depois sucesso (número, chave, botões PDF/XML) ou o erro 422 com motivo.
@@ -303,15 +303,15 @@ Ou seja: a empresa nunca fica "presa" sem conseguir ver ou baixar o que já emit
 ## 7. Ambiente de desenvolvimento
 
 - API: `bun run dev` → `http://localhost:3000/api/v0/health`.
-- Logto: `http://localhost:3001` (OIDC), console `http://localhost:3002`.
+- Keycloak: `http://localhost:8080` (realm `matheo-dev`), admin `http://localhost:8080/admin`.
 - Gateway fiscal em modo **fake** (`NFSE_ENV=fake`): emite sem falar com o governo, mas monta e assina o XML de verdade. O PDF é um DANFSe simulado.
 - Collection Postman com todos os requests: `docs/collections/matheo-nfse-api.postman_collection.json`.
-- CORS ainda não está configurado na API — será liberado para a origem do front quando ele existir.
 
 ## 8. Entregue por versão
 
 - **v0.2.0** — trial de 30 dias e tomadores salvos (clientes). `Company.plan`/`trialEndsAt` e o gate `402` na seção 4.1 e na seção 5; `/customers` e o `POST /invoices` com `customerId`/`saveCustomer` na seção 4.3. Spec: `docs/superpowers/specs/2026-09-12-trial-and-customers-design.md`.
 - **v0.3.0** — rastreabilidade (`x-request-id` em toda resposta, `requestId` nos erros — seção 3); auditoria/"extrato de ações" (`GET /audit-logs` — seção 4.6); política do trial revista para bloquear também criação/alteração de clientes, não só a emissão (seção 5.1); validação de dígito verificador de CPF/CNPJ, não só formato (400 com mensagem por campo — seção 3); alertas da empresa (`GET /alerts` — seção 4.5). Spec: `docs/superpowers/specs/2026-09-13-audit-trial-guard-alerts-design.md`.
+- **v0.5.0** — login sai do Logto e vai para o **Keycloak** (seção 2.1): issuer `http://localhost:8080/realms/matheo-dev`, client `matheo-frontend` (PKCE), `aud` = `matheo-api` via mapper, sem `resource`. Rotas, payloads, erros e paginação não mudam. No OpenAPI, o security scheme muda de nome (`logto` → `keycloak`) e de descrição.
 
 ## 9. Próximas features (deixar espaço na UI)
 
