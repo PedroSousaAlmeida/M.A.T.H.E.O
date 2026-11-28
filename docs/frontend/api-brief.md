@@ -16,7 +16,7 @@ Um MEI (microempreendedor) cadastra sua empresa e o certificado digital uma vez,
 [API NestJS]  http://localhost:3000/api/v0
 ```
 
-- **Logto** cuida de cadastro e login. O frontend nunca lida com senha: redireciona para o Logto (SDK `@logto/react`, `@logto/vue` ou `@logto/browser`) e recebe um *access token* para o **API resource** `https://api.matheo.local`.
+- **Logto** cuida de cadastro e login. O frontend nunca lida com senha: redireciona para o Logto (SDK `@logto/react`, `@logto/vue` ou `@logto/browser`) e recebe um _access token_ para o **API resource** `https://api.matheo.local`.
 - A API só valida o token. O `sub` do token identifica o usuário. **1 usuário = 1 empresa** nesta versão.
 - Todas as rotas ficam sob **`/api/v0`**. Todas exigem `Authorization: Bearer <token>`, exceto `GET /health`.
 - `GET /health` (público) devolve `{ status, version, stage, apiVersion, environment, nfseEnv, commit, runtime, uptimeSeconds, timestamp, checks.database }` — o front pode mostrar `version`/`stage` no rodapé e usar `status` (`ok`/`degraded`, HTTP 200/503) numa página de status.
@@ -30,10 +30,10 @@ Um MEI (microempreendedor) cadastra sua empresa e o certificado digital uma vez,
 
 No console do Logto (dev: http://localhost:3002):
 
-1. *Applications → Create → Single-page app* (React/Vue/Vanilla). Redirect URI: a URL do front (ex.: `http://localhost:5173/callback`). Post sign-out URI: `http://localhost:5173`.
+1. _Applications → Create → Single-page app_ (React/Vue/Vanilla). Redirect URI: a URL do front (ex.: `http://localhost:5173/callback`). Post sign-out URI: `http://localhost:5173`.
 2. Ao inicializar o SDK, informe o resource: `resources: ['https://api.matheo.local']`, `scopes: ['openid', 'profile', 'email', 'offline_access']`.
 3. Para chamar a API: `const token = await logto.getAccessToken('https://api.matheo.local')`. Sem o `resource` o Logto devolve token opaco e a API responde 401.
-4. Cadastro self-service: *Sign-in experience → Sign-up and sign-in* (e-mail/username + senha; social opcional).
+4. Cadastro self-service: _Sign-in experience → Sign-up and sign-in_ (e-mail/username + senha; social opcional).
 
 Ambientes: `LOGTO_ENDPOINT` (dev `http://localhost:3001`), issuer `${LOGTO_ENDPOINT}/oidc`.
 
@@ -45,21 +45,26 @@ Ambientes: `LOGTO_ENDPOINT` (dev `http://localhost:3001`), issuer `${LOGTO_ENDPO
 - Erros sempre no formato, agora com `requestId` (= o mesmo valor do header `x-request-id` da resposta):
 
 ```json
-{ "statusCode": 422, "message": "NFS-e rejected by the national API", "details": { "...": "..." }, "requestId": "a1b2c3d4-..." }
+{
+  "statusCode": 422,
+  "message": "NFS-e rejected by the national API",
+  "details": { "...": "..." },
+  "requestId": "a1b2c3d4-..."
+}
 ```
 
-| Código | Quando | O que a UI faz |
-|---|---|---|
-| 400 | corpo inválido (`message: "Validation failed"`, `details: ["cnpj must be a valid CNPJ", "documento must be a valid CPF or CNPJ", ...]`) | mostrar erros por campo (as mensagens citam o nome do campo) |
-| 401 | sem token / token inválido ou expirado | renovar token pelo SDK ou mandar pro login |
-| 404 | empresa ainda não cadastrada (`GET /companies/me`) ou nota não encontrada | onboarding / lista vazia |
-| 409 | já existe empresa para o usuário; CNPJ já usado; documento de cliente já cadastrado; cancelar nota que não está `ISSUED`; emissão concorrente | mensagem direta |
-| 422 | certificado ausente/vencido/inválido; **nota rejeitada pelo fisco** (`details.code`, `details.reason`) | destacar o motivo; oferecer corrigir e reemitir |
-| 402 | trial de 30 dias vencido, em rota bloqueada (`details.trialEndsAt`) — ver seção 5.1 para quais rotas | tela de planos |
-| 429 | limite de requisições (60/min geral, 10/min para emitir) | aguardar |
-| 502 | API Nacional fora do ar — nota fica `PENDING` | avisar "tente de novo em instantes"; a nota aparece na lista como pendente |
-| 503 | Logto/JWKS inacessível | tela de erro genérica |
-| 500 | erro interno | tela de erro genérica |
+| Código | Quando                                                                                                                                        | O que a UI faz                                                             |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 400    | corpo inválido (`message: "Validation failed"`, `details: ["cnpj must be a valid CNPJ", "documento must be a valid CPF or CNPJ", ...]`)       | mostrar erros por campo (as mensagens citam o nome do campo)               |
+| 401    | sem token / token inválido ou expirado                                                                                                        | renovar token pelo SDK ou mandar pro login                                 |
+| 404    | empresa ainda não cadastrada (`GET /companies/me`) ou nota não encontrada                                                                     | onboarding / lista vazia                                                   |
+| 409    | já existe empresa para o usuário; CNPJ já usado; documento de cliente já cadastrado; cancelar nota que não está `ISSUED`; emissão concorrente | mensagem direta                                                            |
+| 422    | certificado ausente/vencido/inválido; **nota rejeitada pelo fisco** (`details.code`, `details.reason`)                                        | destacar o motivo; oferecer corrigir e reemitir                            |
+| 402    | trial de 30 dias vencido, em rota bloqueada (`details.trialEndsAt`) — ver seção 5.1 para quais rotas                                          | tela de planos                                                             |
+| 429    | limite de requisições (60/min geral, 10/min para emitir)                                                                                      | aguardar                                                                   |
+| 502    | API Nacional fora do ar — nota fica `PENDING`                                                                                                 | avisar "tente de novo em instantes"; a nota aparece na lista como pendente |
+| 503    | Logto/JWKS inacessível                                                                                                                        | tela de erro genérica                                                      |
+| 500    | erro interno                                                                                                                                  | tela de erro genérica                                                      |
 
 Paginação: `?page=1&limit=20` → `{ "data": [...], "page": 1, "limit": 20, "total": 37 }`.
 
@@ -73,14 +78,15 @@ Paginação: `?page=1&limit=20` → `{ "data": [...], "page": 1, "limit": 20, "t
 
 ```json
 {
-  "cnpj": "11222333000181",            // obrigatório, 14 dígitos
-  "razaoSocial": "Minha MEI LTDA",     // 2–150
-  "inscricaoMunicipal": "123456",      // opcional
-  "codigoMunicipio": "3550308",        // obrigatório, código IBGE de 7 dígitos (São Paulo = 3550308)
-  "email": "contato@exemplo.com",      // opcional
-  "telefone": "11999999999"            // opcional, 10–11 dígitos
+  "cnpj": "11222333000181", // obrigatório, 14 dígitos
+  "razaoSocial": "Minha MEI LTDA", // 2–150
+  "inscricaoMunicipal": "123456", // opcional
+  "codigoMunicipio": "3550308", // obrigatório, código IBGE de 7 dígitos (São Paulo = 3550308)
+  "email": "contato@exemplo.com", // opcional
+  "telefone": "11999999999" // opcional, 10–11 dígitos
 }
 ```
+
 → 201 `Company` · 409 se já tem empresa ou CNPJ já usado.
 
 **`PATCH /companies/me`** — mesmos campos, todos opcionais, **exceto `cnpj`** (não muda). → 200 `Company`.
@@ -88,16 +94,25 @@ Paginação: `?page=1&limit=20` → `{ "data": [...], "page": 1, "limit": 20, "t
 **`PUT /companies/me/certificate`** — upload do certificado A1. `multipart/form-data` com `file` (arquivo `.pfx`, máx. 10 KB) e `password` (texto). → 200 `Company` · 422 senha errada/arquivo inválido.
 
 `Company`:
+
 ```json
 {
-  "id": "uuid", "cnpj": "11222333000181", "razaoSocial": "Minha MEI LTDA",
-  "inscricaoMunicipal": "123456", "codigoMunicipio": "3550308",
-  "email": "contato@exemplo.com", "telefone": "11999999999",
-  "hasCertificate": true, "certificateExpiry": "2027-09-12T16:42:00.000Z",
-  "plan": "TRIAL", "trialEndsAt": "2026-10-12T00:00:00.000Z",
-  "createdAt": "...", "updatedAt": "..."
+  "id": "uuid",
+  "cnpj": "11222333000181",
+  "razaoSocial": "Minha MEI LTDA",
+  "inscricaoMunicipal": "123456",
+  "codigoMunicipio": "3550308",
+  "email": "contato@exemplo.com",
+  "telefone": "11999999999",
+  "hasCertificate": true,
+  "certificateExpiry": "2027-09-12T16:42:00.000Z",
+  "plan": "TRIAL",
+  "trialEndsAt": "2026-10-12T00:00:00.000Z",
+  "createdAt": "...",
+  "updatedAt": "..."
 }
 ```
+
 O certificado em si **nunca** volta na API. A UI só mostra `hasCertificate` e a validade (alertar quando faltar < 30 dias).
 
 `plan` é `"TRIAL"` ou `"ACTIVE"`; `trialEndsAt` marca o fim dos 30 dias contados a partir do `POST /companies`. Ver seção 5 para o que acontece quando o trial vence.
@@ -113,30 +128,37 @@ O tomador (cliente) é identificado de uma destas duas formas — **exatamente u
 
 ```json
 {
-  "customerId": "uuid",                // opcional — exclusivo com tomadorDocumento/tomadorNome
-  "tomadorDocumento": "12345678909",   // obrigatório sem customerId — CPF (11) ou CNPJ (14) do cliente
-  "tomadorNome": "Cliente Exemplo",    // obrigatório sem customerId — 2–150
-  "tomadorEmail": "cliente@x.com",     // opcional
-  "saveCustomer": true,                // opcional — só com tomadorDocumento/tomadorNome
-  "descricao": "Consultoria em TI",    // 1–2000
-  "valor": 150.00,                     // > 0, até 2 casas, máx 9.999.999.999,99
-  "codigoTributacao": "01.01.01"       // código nacional de tributação (formato NN.NN.NN)
+  "customerId": "uuid", // opcional — exclusivo com tomadorDocumento/tomadorNome
+  "tomadorDocumento": "12345678909", // obrigatório sem customerId — CPF (11) ou CNPJ (14) do cliente
+  "tomadorNome": "Cliente Exemplo", // obrigatório sem customerId — 2–150
+  "tomadorEmail": "cliente@x.com", // opcional
+  "saveCustomer": true, // opcional — só com tomadorDocumento/tomadorNome
+  "descricao": "Consultoria em TI", // 1–2000
+  "valor": 150.0, // > 0, até 2 casas, máx 9.999.999.999,99
+  "codigoTributacao": "01.01.01" // código nacional de tributação (formato NN.NN.NN)
 }
 ```
+
 → 201 `Invoice` com `status: "ISSUED"` · 400 `customerId` e `tomador*` juntos ou nenhum dos dois · 402 trial vencido (ver seção 5) · 422 rejeitada (`details.code`, `details.reason`; a nota fica salva como `REJECTED`) · 422 sem certificado · 502 fisco fora (nota fica `PENDING`) · 409 emissão concorrente (repetir).
 
 **`GET /invoices?status=&search=&from=&to=&page=&limit=`** → lista paginada, mais recentes primeiro. `status` ∈ `PENDING | ISSUED | REJECTED | CANCELLED`; `search` casa com o nome do tomador (contém, sem case), o início do documento ou o número exato da NFS-e; `from`/`to` (ISO date-time) filtram pela data de emissão — para "mês de setembro" mande `from=2026-09-01T03:00:00Z&to=2026-10-01T02:59:59Z` (fuso -03:00).
 
 **`GET /invoices/summary`** → KPIs do painel, calculados no servidor (não some no client):
+
 ```json
 {
   "month": { "count": 2, "total": "150.00", "start": "2026-09-01T03:00:00.000Z" },
-  "year":  { "count": 12, "total": "4350.00", "start": "2026-01-01T03:00:00.000Z" },
+  "year": {
+    "count": 12,
+    "total": "4350.00",
+    "start": "2026-01-01T03:00:00.000Z"
+  },
   "byStatus": { "PENDING": 0, "ISSUED": 12, "REJECTED": 1, "CANCELLED": 2 },
   "annualLimit": "81000.00",
   "annualUsagePct": 5.4
 }
 ```
+
 `total` soma só notas **ISSUED** (canceladas/rejeitadas/pendentes não contam como faturamento); mês/ano seguem o calendário fiscal em `America/Sao_Paulo`. `annualLimit` vem da configuração (`MEI_ANNUAL_LIMIT`, hoje R$ 81.000) — mostre uma barra "X% do teto anual" e alerte perto de 100%.
 
 **`GET /invoices/:id`** → `Invoice`.
@@ -148,18 +170,28 @@ O tomador (cliente) é identificado de uma destas duas formas — **exatamente u
 **`POST /invoices/:id/cancel`** — `{ "motivo": "texto de 15 a 255 caracteres" }` → 200 `Invoice` com `status: "CANCELLED"` · 409 se não está `ISSUED` · 422 fisco recusou.
 
 `Invoice`:
+
 ```json
 {
-  "id": "uuid", "companyId": "uuid",
+  "id": "uuid",
+  "companyId": "uuid",
   "status": "ISSUED",
-  "dpsNumero": 7, "dpsSerie": "1",
+  "dpsNumero": 7,
+  "dpsSerie": "1",
   "customerId": null,
-  "tomadorDocumento": "12345678909", "tomadorNome": "Cliente Exemplo", "tomadorEmail": null,
-  "descricao": "Consultoria em TI", "valor": "150.00", "codigoTributacao": "01.01.01",
-  "chaveAcesso": "35503082...50 dígitos", "numeroNfse": "7",
+  "tomadorDocumento": "12345678909",
+  "tomadorNome": "Cliente Exemplo",
+  "tomadorEmail": null,
+  "descricao": "Consultoria em TI",
+  "valor": "150.00",
+  "codigoTributacao": "01.01.01",
+  "chaveAcesso": "35503082...50 dígitos",
+  "numeroNfse": "7",
   "rejectionReason": null,
-  "cancelledAt": null, "cancelReason": null,
-  "createdAt": "...", "updatedAt": "..."
+  "cancelledAt": null,
+  "cancelReason": null,
+  "createdAt": "...",
+  "updatedAt": "..."
 }
 ```
 
@@ -167,20 +199,25 @@ O tomador (cliente) é identificado de uma destas duas formas — **exatamente u
 
 Clientes salvos da empresa, para reaproveitar em novas notas sem redigitar. Sempre escopados à empresa do usuário logado (nunca aparece cliente de outra empresa).
 
-| Método | Rota | Body / query | Resposta |
-|---|---|---|---|
-| `POST` | `/customers` | `{ "documento": "11444777000161", "nome": "Empresa Cliente", "email"?: "...", "telefone"?: "..." }` | 201 `Customer` · 409 documento já cadastrado |
-| `GET` | `/customers?search=&page=&limit=` | `search` filtra por nome (contém, sem case) ou início do documento | paginado `{ data, page, limit, total }`, ordem por nome |
-| `GET` | `/customers/:id` | — | `Customer` · 404 |
-| `PATCH` | `/customers/:id` | qualquer campo acima | `Customer` · 409 |
-| `DELETE` | `/customers/:id` | — | 204 (notas antigas ficam intactas, com `customerId: null`) |
+| Método   | Rota                              | Body / query                                                                                        | Resposta                                                   |
+| -------- | --------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `POST`   | `/customers`                      | `{ "documento": "11444777000161", "nome": "Empresa Cliente", "email"?: "...", "telefone"?: "..." }` | 201 `Customer` · 409 documento já cadastrado               |
+| `GET`    | `/customers?search=&page=&limit=` | `search` filtra por nome (contém, sem case) ou início do documento                                  | paginado `{ data, page, limit, total }`, ordem por nome    |
+| `GET`    | `/customers/:id`                  | —                                                                                                   | `Customer` · 404                                           |
+| `PATCH`  | `/customers/:id`                  | qualquer campo acima                                                                                | `Customer` · 409                                           |
+| `DELETE` | `/customers/:id`                  | —                                                                                                   | 204 (notas antigas ficam intactas, com `customerId: null`) |
 
 `Customer`:
+
 ```json
 {
-  "id": "uuid", "documento": "11444777000161", "nome": "Empresa Cliente",
-  "email": "fin@cliente.com", "telefone": null,
-  "createdAt": "...", "updatedAt": "..."
+  "id": "uuid",
+  "documento": "11444777000161",
+  "nome": "Empresa Cliente",
+  "email": "fin@cliente.com",
+  "telefone": null,
+  "createdAt": "...",
+  "updatedAt": "..."
 }
 ```
 
@@ -195,25 +232,25 @@ POST /invoices ──> PENDING ──(fisco aceitou)──> ISSUED ──(cancel
 PENDING que ficou (fisco fora do ar) aparece na lista até ser reconciliada (futuro).
 ```
 
-| Status | Cor sugerida | Ações disponíveis |
-|---|---|---|
-| ISSUED | verde | ver, PDF, XML, cancelar |
-| CANCELLED | cinza | ver, PDF, XML |
-| REJECTED | vermelho | ver motivo (`rejectionReason`), "emitir novamente" (pré-preenche o formulário) |
-| PENDING | amarelo | ver; sem ações |
+| Status    | Cor sugerida | Ações disponíveis                                                              |
+| --------- | ------------ | ------------------------------------------------------------------------------ |
+| ISSUED    | verde        | ver, PDF, XML, cancelar                                                        |
+| CANCELLED | cinza        | ver, PDF, XML                                                                  |
+| REJECTED  | vermelho     | ver motivo (`rejectionReason`), "emitir novamente" (pré-preenche o formulário) |
+| PENDING   | amarelo      | ver; sem ações                                                                 |
 
 ### 4.5 Alertas
 
 **`GET /alerts`** → `{ "alerts": [{ "code": "...", "severity": "info" | "warning" | "critical", "message": "texto em pt-BR pronto pra exibir", "data": { "...": "..." } }] }`. Lista ordenada `critical` → `warning` → `info`; array vazio quando não há nada a avisar. Liberado mesmo com trial vencido (é justamente onde a UI descobre isso).
 
-| code | severity | quando aparece | `data` | sugestão de UI |
-|---|---|---|---|---|
-| `CERTIFICATE_MISSING` | warning | empresa sem certificado cadastrado | — | banner "cadastre o certificado" com atalho para a tela Empresa |
-| `CERTIFICATE_EXPIRED` | critical | certificado vencido | `{ expiredAt }` | banner vermelho fixo, bloqueia otimisticamente a emissão na UI (a API já vai recusar com 422) |
-| `CERTIFICATE_EXPIRING` | warning | certificado vence em ≤ 30 dias | `{ expiresAt, daysLeft }` | aviso "vence em X dia(s)" |
-| `TRIAL_EXPIRED` | critical | trial vencido | `{ trialEndsAt }` | redirecionar/oferecer tela de planos |
-| `TRIAL_ENDING` | warning | plano TRIAL, faltam ≤ 5 dias | `{ trialEndsAt, daysLeft }` | aviso "trial termina em X dia(s)" |
-| `INVOICES_PENDING` | warning | há notas `PENDING` criadas há mais de 10 min (fisco não confirmou) | `{ count }` | aviso "N nota(s) aguardando confirmação"; sugerir consultar depois |
+| code                   | severity | quando aparece                                                     | `data`                      | sugestão de UI                                                                                |
+| ---------------------- | -------- | ------------------------------------------------------------------ | --------------------------- | --------------------------------------------------------------------------------------------- |
+| `CERTIFICATE_MISSING`  | warning  | empresa sem certificado cadastrado                                 | —                           | banner "cadastre o certificado" com atalho para a tela Empresa                                |
+| `CERTIFICATE_EXPIRED`  | critical | certificado vencido                                                | `{ expiredAt }`             | banner vermelho fixo, bloqueia otimisticamente a emissão na UI (a API já vai recusar com 422) |
+| `CERTIFICATE_EXPIRING` | warning  | certificado vence em ≤ 30 dias                                     | `{ expiresAt, daysLeft }`   | aviso "vence em X dia(s)"                                                                     |
+| `TRIAL_EXPIRED`        | critical | trial vencido                                                      | `{ trialEndsAt }`           | redirecionar/oferecer tela de planos                                                          |
+| `TRIAL_ENDING`         | warning  | plano TRIAL, faltam ≤ 5 dias                                       | `{ trialEndsAt, daysLeft }` | aviso "trial termina em X dia(s)"                                                             |
+| `INVOICES_PENDING`     | warning  | há notas `PENDING` criadas há mais de 10 min (fisco não confirmou) | `{ count }`                 | aviso "N nota(s) aguardando confirmação"; sugerir consultar depois                            |
 
 Uso sugerido: chamar `GET /alerts` ao entrar no dashboard e mostrar os `critical` como banner fixo, os `warning` como lista de avisos dispensável na sessão (não persiste dispensa no backend).
 
@@ -237,18 +274,19 @@ O Logto só sabe **quem** a pessoa é. Quem ela é **como MEI** (CNPJ, municípi
 ```
 
 Regras:
+
 - **Onboarding em 2 passos**: (1) dados da empresa → `POST /companies` — cria a empresa e **inicia o trial de 30 dias** (o trial conta a partir daqui, não do registro no Logto); (2) certificado → `PUT /companies/me/certificate`. O passo 2 **pode ser pulado** ("fazer depois"): o usuário entra no app e cadastra o `.pfx` quando tiver, pelo aviso do dashboard ou pela tela Empresa.
 - Enquanto `GET /companies/me` for 404, todas as rotas de nota respondem 404 — o front deve manter o usuário no onboarding.
 - Trial vencido (`plan: "TRIAL"` e `trialEndsAt` no passado): bloqueia **criar/alterar** coisas (emitir nota, criar/editar/excluir cliente); consultar, baixar e cancelar continuam. O front mostra "X dias restantes" no dashboard (ou o alerta `TRIAL_ENDING`/`TRIAL_EXPIRED` de `GET /alerts`, seção 4.5) e a tela de planos ao receber `402`.
 
 ### 5.1 Política do trial vencido
 
-| Liberado mesmo com trial vencido | Bloqueado com `402` |
-|---|---|
-| `GET /companies/me`, `PATCH /companies/me`, `PUT /companies/me/certificate` | `POST /companies` não é afetado (ainda não tem empresa, o trial nem começou) |
-| `GET /invoices`, `GET /invoices/:id`, `/xml`, `/pdf`, `POST /invoices/:id/cancel` | `POST /invoices` |
-| `GET /customers`, `GET /customers/:id` | `POST /customers`, `PATCH /customers/:id`, `DELETE /customers/:id` |
-| `GET /audit-logs`, `GET /alerts`, `GET /health` (público) | — |
+| Liberado mesmo com trial vencido                                                  | Bloqueado com `402`                                                          |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `GET /companies/me`, `PATCH /companies/me`, `PUT /companies/me/certificate`       | `POST /companies` não é afetado (ainda não tem empresa, o trial nem começou) |
+| `GET /invoices`, `GET /invoices/:id`, `/xml`, `/pdf`, `POST /invoices/:id/cancel` | `POST /invoices`                                                             |
+| `GET /customers`, `GET /customers/:id`                                            | `POST /customers`, `PATCH /customers/:id`, `DELETE /customers/:id`           |
+| `GET /audit-logs`, `GET /alerts`, `GET /health` (público)                         | —                                                                            |
 
 Ou seja: a empresa nunca fica "presa" sem conseguir ver ou baixar o que já emitiu, nem sem poder atualizar seus próprios dados ou trocar o certificado — só não consegue **criar coisas novas** (nota, cliente) nem **alterar/excluir clientes** até assinar um plano.
 
