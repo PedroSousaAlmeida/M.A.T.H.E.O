@@ -69,7 +69,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -121,7 +121,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Cria a empresa do usuário (uma vez); inicia o trial de 30 dias",
@@ -156,7 +156,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -198,7 +198,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Empresa do usuário (404 = ainda não cadastrou → onboarding)",
@@ -241,7 +241,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -283,7 +283,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Atualiza dados da empresa (cnpj não muda)",
@@ -342,7 +342,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -394,7 +394,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Envia o certificado A1 (.pfx + senha)",
@@ -496,7 +496,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -538,7 +538,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Extrato de ações da empresa (append-only)",
@@ -583,7 +583,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -635,7 +635,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Cria um tomador salvo",
@@ -717,7 +717,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -759,7 +759,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Lista tomadores (search por nome ou início do documento)",
@@ -803,7 +803,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -845,7 +845,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Detalhe do tomador",
@@ -897,7 +897,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -949,7 +949,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Atualiza um tomador",
@@ -984,7 +984,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1026,7 +1026,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Remove um tomador (notas antigas mantêm a cópia dos dados)",
@@ -1071,7 +1071,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1143,7 +1143,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Emite uma NFS-e (síncrono). customerId OU tomador*; saveCustomer só com tomador*",
@@ -1260,7 +1260,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1302,7 +1302,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Lista notas (mais recentes primeiro)",
@@ -1337,7 +1337,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1379,7 +1379,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "KPIs do painel: emitido no mês e no ano (só ISSUED), contagem por status, teto anual do MEI",
@@ -1423,7 +1423,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1465,7 +1465,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Detalhe da nota",
@@ -1510,7 +1510,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1552,7 +1552,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "XML da NFS-e (só ISSUED/CANCELLED)",
@@ -1597,7 +1597,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1639,7 +1639,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "DANFSe em PDF (Content-Disposition: inline)",
@@ -1693,7 +1693,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1755,7 +1755,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Cancela uma nota ISSUED (motivo 15–255 chars)",
@@ -1790,7 +1790,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1832,7 +1832,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Avisos do dashboard, ordenados por severidade",
@@ -1844,8 +1844,8 @@
   },
   "info": {
     "title": "MATHEO NFS-e API",
-    "description": "Emissor de NFS-e para MEI. Todas as rotas exigem Bearer token do Logto (audience https://api.matheo.local), exceto /health e esta documentação. Erros seguem { statusCode, message, details?, requestId }. Ver docs/frontend/api-brief.md para fluxos e estados.",
-    "version": "0.4.1",
+    "description": "Emissor de NFS-e para MEI. Todas as rotas exigem o access token do Keycloak (Bearer, audience matheo-api), exceto /health e esta documentação. Erros seguem { statusCode, message, details?, requestId }. Ver docs/frontend/api-brief.md para fluxos e estados.",
+    "version": "0.5.0",
     "contact": {}
   },
   "tags": [
@@ -1877,10 +1877,11 @@
   "servers": [],
   "components": {
     "securitySchemes": {
-      "logto": {
+      "keycloak": {
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "type": "http"
+        "type": "http",
+        "description": "Access token do Keycloak (realm da instância). Em dev: realm matheo-dev, client matheo-frontend (PKCE)."
       }
     },
     "schemas": {
