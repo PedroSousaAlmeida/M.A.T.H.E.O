@@ -69,6 +69,16 @@ describe('PinoLoggerService', () => {
     expect(lines[0]).toMatchObject({ level: 20, msg: 'request', context: 'HTTP' });
   });
 
+  it('debug grava no nível 20 e verbose no nível trace (10)', () => {
+    const lines: LogLine[] = [];
+    const stream = new Writable({ write(c, _e, cb) { lines.push(JSON.parse(c.toString())); cb(); } });
+    const logger = new PinoLoggerService({ level: 'trace', pretty: false }, stream);
+    logger.debug('dbg', 'Ctx');
+    logger.verbose('vrb', 'Ctx');
+    expect(lines[0]).toMatchObject({ level: 20, msg: 'dbg', context: 'Ctx' });
+    expect(lines[1]).toMatchObject({ level: 10, msg: 'vrb', context: 'Ctx' });
+  });
+
   it('constructing with pretty: true never throws even without a stream override', () => {
     const throwingFactory = () => {
       throw new Error('cannot find module pino-pretty');

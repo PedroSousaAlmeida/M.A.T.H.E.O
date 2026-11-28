@@ -8,6 +8,7 @@
     "serve": "bun run src/main.ts",
     "start": "bun run src/main.ts",
     "test": "bun test",
+    "test:coverage": "bun test --coverage",
     "test:e2e": "E2E_DATABASE_URL=${E2E_DATABASE_URL:-$DATABASE_URL} bun test test/app.e2e.spec.ts",
     "prisma:generate": "bunx --bun prisma generate",
     "prisma:migrate": "bunx --bun prisma migrate dev",
