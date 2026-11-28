@@ -162,7 +162,16 @@ UPDATE companies SET plan = 'ACTIVE' WHERE cnpj = '...';
 
 ## Validação de documento (CPF/CNPJ)
 
-`CreateCompanyDto.cnpj`, `CreateCustomerDto.documento`/`UpdateCustomerDto.documento` e `CreateInvoiceDto.tomadorDocumento` validam o **dígito verificador** de CPF/CNPJ (mod-11), não só formato/tamanho — sequências com todos os dígitos iguais também são rejeitadas. Documento inválido → `400` com mensagem citando o campo (`"<campo> must be a valid CPF or CNPJ"` / `"<campo> must be a valid CNPJ"`).
+`CreateCompanyDto.cnpj`, `CreateCustomerDto.documento`/`UpdateCustomerDto.documento` e `CreateInvoiceDto.tomadorDocumento` validam o **dígito verificador** de CPF/CNPJ (mod-11), não só formato/tamanho — sequências com o mesmo caractere repetido também são rejeitadas. Documento inválido → `400` com mensagem citando o campo (`"<campo> must be a valid CPF or CNPJ"` / `"<campo> must be a valid CNPJ"`).
+
+**CNPJ alfanumérico (IN RFB 2.229/2024, em vigor desde julho/2026):**
+
+- O formato tem 14 caracteres: os 12 primeiros em `A-Z` ou `0-9` e os 2 últimos (DV) numéricos. No cálculo do DV, cada caractere vale o código ASCII − 48 (`A` = 17 … `Z` = 42), com os mesmos pesos e módulo 11.
+- A API aceita minúsculas e com espaços nas pontas, e **guarda e devolve em maiúsculas, sem máscara** (ex.: `12ABC34501DE35`). As colunas já eram texto, então não houve migration.
+- A busca pelo início do documento em `/customers` e `/invoices` não diferencia maiúsculas.
+- `/lookup/cnpj` aceita a máscara com letras (`12.ABC.345/01DE-35`). A BrasilAPI aceita o formato e responde `404` para CNPJ que ainda não tem na base.
+- No XML da DPS e no evento de cancelamento, o CNPJ do prestador, do tomador e do autor podem ter letras, e a chave de acesso (que leva o CNPJ do emitente) passa a ser 50 caracteres `A-Z0-9`. Segue a NT 009/2026 da NFS-e, que transformou os campos de CNPJ do leiaute em texto. **Ainda não validado contra a API Nacional real** (`producao-restrita`), que continua pendente de certificado ICP.
+- CPF não muda: só dígitos.
 
 ## Versionamento e pipeline
 
