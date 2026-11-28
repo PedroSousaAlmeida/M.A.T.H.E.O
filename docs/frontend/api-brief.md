@@ -61,7 +61,7 @@ Um MEI (microempreendedor) cadastra sua empresa e o certificado digital uma vez,
 | 409    | já existe empresa para o usuário; CNPJ já usado; documento de cliente já cadastrado; cancelar nota que não está `ISSUED`; emissão concorrente | mensagem direta                                                                        |
 | 422    | certificado ausente/vencido/inválido; **nota rejeitada pelo fisco** (`details.code`, `details.reason`)                                        | destacar o motivo; oferecer corrigir e reemitir                                        |
 | 402    | trial de 30 dias vencido, em rota bloqueada (`details.trialEndsAt`) — ver seção 5.1 para quais rotas                                          | tela de planos                                                                         |
-| 429    | limite de requisições (60/min geral, 10/min para emitir, 20/min em `/lookup/cnpj`, 30/min em `/lookup/cep`)                                   | aguardar                                                                               |
+| 429    | limite de requisições (60/min geral, 10/min para emitir, 20/min em `/lookup/cnpj` e `/lookup/feriados`, 30/min em `/lookup/cep`)              | aguardar                                                                               |
 | 502    | API Nacional fora do ar — nota fica `PENDING`                                                                                                 | avisar "tente de novo em instantes"; a nota aparece na lista como pendente             |
 | 503    | Keycloak/JWKS inacessível; em `/lookup/*`, BrasilAPI fora do ar ou lenta                                                                      | tela de erro genérica; em `/lookup/*`, **não** bloqueie: libere o preenchimento manual |
 | 500    | erro interno                                                                                                                                  | tela de erro genérica                                                                  |
@@ -243,14 +243,16 @@ PENDING que ficou (fisco fora do ar) aparece na lista até ser reconciliada (fut
 
 **`GET /alerts`** → `{ "alerts": [{ "code": "...", "severity": "info" | "warning" | "critical", "message": "texto em pt-BR pronto pra exibir", "data": { "...": "..." } }] }`. Lista ordenada `critical` → `warning` → `info`; array vazio quando não há nada a avisar. Liberado mesmo com trial vencido (é justamente onde a UI descobre isso).
 
-| code                   | severity | quando aparece                                                     | `data`                      | sugestão de UI                                                                                |
-| ---------------------- | -------- | ------------------------------------------------------------------ | --------------------------- | --------------------------------------------------------------------------------------------- |
-| `CERTIFICATE_MISSING`  | warning  | empresa sem certificado cadastrado                                 | —                           | banner "cadastre o certificado" com atalho para a tela Empresa                                |
-| `CERTIFICATE_EXPIRED`  | critical | certificado vencido                                                | `{ expiredAt }`             | banner vermelho fixo, bloqueia otimisticamente a emissão na UI (a API já vai recusar com 422) |
-| `CERTIFICATE_EXPIRING` | warning  | certificado vence em ≤ 30 dias                                     | `{ expiresAt, daysLeft }`   | aviso "vence em X dia(s)"                                                                     |
-| `TRIAL_EXPIRED`        | critical | trial vencido                                                      | `{ trialEndsAt }`           | redirecionar/oferecer tela de planos                                                          |
-| `TRIAL_ENDING`         | warning  | plano TRIAL, faltam ≤ 5 dias                                       | `{ trialEndsAt, daysLeft }` | aviso "trial termina em X dia(s)"                                                             |
-| `INVOICES_PENDING`     | warning  | há notas `PENDING` criadas há mais de 10 min (fisco não confirmou) | `{ count }`                 | aviso "N nota(s) aguardando confirmação"; sugerir consultar depois                            |
+| code                   | severity | quando aparece                                                     | `data`                                                             | sugestão de UI                                                                                |
+| ---------------------- | -------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `CERTIFICATE_MISSING`  | warning  | empresa sem certificado cadastrado                                 | —                                                                  | banner "cadastre o certificado" com atalho para a tela Empresa                                |
+| `CERTIFICATE_EXPIRED`  | critical | certificado vencido                                                | `{ expiredAt }`                                                    | banner vermelho fixo, bloqueia otimisticamente a emissão na UI (a API já vai recusar com 422) |
+| `CERTIFICATE_EXPIRING` | warning  | certificado vence em ≤ 30 dias                                     | `{ expiresAt, daysLeft }`                                          | aviso "vence em X dia(s)"                                                                     |
+| `TRIAL_EXPIRED`        | critical | trial vencido                                                      | `{ trialEndsAt }`                                                  | redirecionar/oferecer tela de planos                                                          |
+| `TRIAL_ENDING`         | warning  | plano TRIAL, faltam ≤ 5 dias                                       | `{ trialEndsAt, daysLeft }`                                        | aviso "trial termina em X dia(s)"                                                             |
+| `INVOICES_PENDING`     | warning  | há notas `PENDING` criadas há mais de 10 min (fisco não confirmou) | `{ count }`                                                        | aviso "N nota(s) aguardando confirmação"; sugerir consultar depois                            |
+| `DAS_DUE_SOON`         | warning  | faltam até 5 dias para o vencimento do DAS-MEI (desde a v0.7.0)    | `{ competencia, vencimento, diasRestantes, feriadosConsiderados }` | lembrete "DAS de outubro/2026 vence em 23/11"; link para o PGMEI                              |
+| `DAS_DUE_TODAY`        | critical | o DAS-MEI vence hoje                                               | idem                                                               | destaque no topo do dashboard                                                                 |
 
 Uso sugerido: chamar `GET /alerts` ao entrar no dashboard e mostrar os `critical` como banner fixo, os `warning` como lista de avisos dispensável na sessão (não persiste dispensa no backend).
 
@@ -310,6 +312,8 @@ A API consulta a BrasilAPI por você (não chame a BrasilAPI direto do front). T
 
 **`GET /lookup/cep?cep=`** (com ou sem máscara) → `{ cep, uf, cidade, bairro, logradouro, codigoMunicipio }`, com `codigoMunicipio` no formato IBGE. `400` CEP inválido, `404` CEP inexistente, `503` fora do ar, `429` acima de 30 por minuto.
 
+**`GET /lookup/feriados?ano=2026`** → `{ ano, feriados: [{ data, nome, tipo }] }` com os feriados nacionais (`data` em `YYYY-MM-DD`), para calendário. `400` ano inválido (só 4 dígitos, de 1900 a 2199), `503` fora do ar, `429` acima de 20 por minuto. O vencimento do DAS já vem calculado no alerta, não precisa calcular no front.
+
 **`GET /lookup/municipios?uf=SP`** → `{ uf, municipios: [{ codigo, nome }] }`, para o seletor de município (o `codigo` vai direto no `codigoMunicipio`). `400` UF inválida, `503` fora do ar. Cacheável no front: a lista quase nunca muda.
 
 ## 5. Registro, onboarding e o "gate" por estado
@@ -339,7 +343,7 @@ Regras:
 | `GET /invoices`, `GET /invoices/:id`, `/xml`, `/pdf`, `POST /invoices/:id/cancel` | `POST /invoices`                                                             |
 | `GET /customers`, `GET /customers/:id`                                            | `POST /customers`, `PATCH /customers/:id`, `DELETE /customers/:id`           |
 | `GET /audit-logs`, `GET /alerts`, `GET /health` (público)                         | —                                                                            |
-| `GET /lookup/cnpj`, `GET /lookup/cep`, `GET /lookup/municipios`                   | —                                                                            |
+| `GET /lookup/*` (cnpj, cep, municipios, feriados)                                 | —                                                                            |
 
 Ou seja: a empresa nunca fica "presa" sem conseguir ver ou baixar o que já emitiu, nem sem poder atualizar seus próprios dados ou trocar o certificado — só não consegue **criar coisas novas** (nota, cliente) nem **alterar/excluir clientes** até assinar um plano.
 
@@ -366,6 +370,7 @@ Ou seja: a empresa nunca fica "presa" sem conseguir ver ou baixar o que já emit
 - **v0.3.0** — rastreabilidade (`x-request-id` em toda resposta, `requestId` nos erros — seção 3); auditoria/"extrato de ações" (`GET /audit-logs` — seção 4.6); política do trial revista para bloquear também criação/alteração de clientes, não só a emissão (seção 5.1); validação de dígito verificador de CPF/CNPJ, não só formato (400 com mensagem por campo — seção 3); alertas da empresa (`GET /alerts` — seção 4.5). Spec: `docs/superpowers/specs/2026-09-13-audit-trial-guard-alerts-design.md`.
 - **v0.5.0** — login sai do Logto e vai para o **Keycloak** (seção 2.1): issuer `http://localhost:8080/realms/matheo-dev`, client `matheo-frontend` (PKCE), `aud` = `matheo-api` via mapper, sem `resource`. Rotas, payloads, erros e paginação não mudam. No OpenAPI, o security scheme muda de nome (`logto` → `keycloak`) e de descrição.
 - **v0.6.0** — consultas públicas via BrasilAPI (seção 4.7): `GET /lookup/cnpj` preenche o onboarding e o tomador (com avisos de MEI/situação que não bloqueiam), `GET /lookup/cep` e `GET /lookup/municipios` para o seletor de município com código IBGE.
+- **v0.7.0** — lembrete do DAS-MEI em `GET /alerts` (`DAS_DUE_SOON` nos 5 dias antes, `DAS_DUE_TODAY` no dia; seção 4.5), com o vencimento ajustado para dia útil pelos feriados nacionais, e `GET /lookup/feriados?ano=` (seção 4.7).
 
 ## 9. Próximas features (deixar espaço na UI)
 

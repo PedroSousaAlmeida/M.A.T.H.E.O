@@ -11,5 +11,6 @@ import { LOOKUP_CLOCK, LookupService } from './lookup.service'
     { provide: LOOKUP_FETCH, useValue: fetch },
     { provide: LOOKUP_CLOCK, useValue: () => Date.now() },
   ],
+  exports: [LookupService],
 })
 export class LookupModule {}

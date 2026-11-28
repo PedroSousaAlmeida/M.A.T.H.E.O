@@ -78,29 +78,30 @@ e envie em `PUT /api/v0/companies/me/certificate` (form-data: `file` + `password
 
 Todas as rotas, incluindo `/health`, vivem sob o prefixo `/api/v0`.
 
-| Método | Rota                                              | Descrição                                                     |
-| ------ | ------------------------------------------------- | ------------------------------------------------------------- |
-| GET    | /api/v0/health                                    | health check (público)                                        |
-| POST   | /api/v0/companies                                 | cria a empresa do usuário                                     |
-| GET    | /api/v0/companies/me                              | dados da empresa                                              |
-| PATCH  | /api/v0/companies/me                              | atualiza dados                                                |
-| PUT    | /api/v0/companies/me/certificate                  | multipart `file` (.pfx) + `password`                          |
-| POST   | /api/v0/invoices                                  | emite NFS-e                                                   |
-| GET    | /api/v0/invoices?status=&page=&limit=             | lista                                                         |
-| GET    | /api/v0/invoices/:id                              | detalhe                                                       |
-| GET    | /api/v0/invoices/:id/xml                          | XML da NFS-e                                                  |
-| GET    | /api/v0/invoices/:id/pdf                          | DANFSe                                                        |
-| POST   | /api/v0/invoices/:id/cancel                       | `{ motivo }`                                                  |
-| POST   | /api/v0/customers                                 | cria cliente (tomador) salvo                                  |
-| GET    | /api/v0/customers?search=&page=&limit=            | lista clientes da empresa                                     |
-| GET    | /api/v0/customers/:id                             | detalhe do cliente                                            |
-| PATCH  | /api/v0/customers/:id                             | atualiza cliente                                              |
-| DELETE | /api/v0/customers/:id                             | remove cliente (notas antigas ficam com `customerId = null`)  |
-| GET    | /api/v0/alerts                                    | avisos da empresa (certificado, trial, notas paradas)         |
-| GET    | /api/v0/audit-logs?page=&limit=&action=&from=&to= | extrato de ações (auditoria) da empresa                       |
-| GET    | /api/v0/lookup/cnpj?cnpj=                         | dados públicos do CNPJ (BrasilAPI) para preencher formulários |
-| GET    | /api/v0/lookup/cep?cep=                           | endereço e código IBGE da cidade                              |
-| GET    | /api/v0/lookup/municipios?uf=                     | municípios da UF com o código IBGE                            |
+| Método | Rota                                              | Descrição                                                              |
+| ------ | ------------------------------------------------- | ---------------------------------------------------------------------- |
+| GET    | /api/v0/health                                    | health check (público)                                                 |
+| POST   | /api/v0/companies                                 | cria a empresa do usuário                                              |
+| GET    | /api/v0/companies/me                              | dados da empresa                                                       |
+| PATCH  | /api/v0/companies/me                              | atualiza dados                                                         |
+| PUT    | /api/v0/companies/me/certificate                  | multipart `file` (.pfx) + `password`                                   |
+| POST   | /api/v0/invoices                                  | emite NFS-e                                                            |
+| GET    | /api/v0/invoices?status=&page=&limit=             | lista                                                                  |
+| GET    | /api/v0/invoices/:id                              | detalhe                                                                |
+| GET    | /api/v0/invoices/:id/xml                          | XML da NFS-e                                                           |
+| GET    | /api/v0/invoices/:id/pdf                          | DANFSe                                                                 |
+| POST   | /api/v0/invoices/:id/cancel                       | `{ motivo }`                                                           |
+| POST   | /api/v0/customers                                 | cria cliente (tomador) salvo                                           |
+| GET    | /api/v0/customers?search=&page=&limit=            | lista clientes da empresa                                              |
+| GET    | /api/v0/customers/:id                             | detalhe do cliente                                                     |
+| PATCH  | /api/v0/customers/:id                             | atualiza cliente                                                       |
+| DELETE | /api/v0/customers/:id                             | remove cliente (notas antigas ficam com `customerId = null`)           |
+| GET    | /api/v0/alerts                                    | avisos da empresa (certificado, trial, notas paradas, lembrete do DAS) |
+| GET    | /api/v0/audit-logs?page=&limit=&action=&from=&to= | extrato de ações (auditoria) da empresa                                |
+| GET    | /api/v0/lookup/cnpj?cnpj=                         | dados públicos do CNPJ (BrasilAPI) para preencher formulários          |
+| GET    | /api/v0/lookup/cep?cep=                           | endereço e código IBGE da cidade                                       |
+| GET    | /api/v0/lookup/municipios?uf=                     | municípios da UF com o código IBGE                                     |
+| GET    | /api/v0/lookup/feriados?ano=                      | feriados nacionais do ano                                              |
 
 ## Rastreabilidade
 
@@ -124,7 +125,7 @@ Toda empresa nasce com `plan = 'TRIAL'` e `trialEndsAt = createdAt + 30 dias` (`
 | `GET /invoices`, `GET /invoices/:id`, `/xml`, `/pdf`, `POST /invoices/:id/cancel` | `POST /invoices`                                           |
 | `GET /customers`, `GET /customers/:id`                                            | `POST/PATCH/DELETE /customers`                             |
 | `GET /audit-logs`, `GET /alerts`, `GET /health`                                   | —                                                          |
-| `GET /lookup/cnpj`, `GET /lookup/cep`, `GET /lookup/municipios`                   | —                                                          |
+| `GET /lookup/*` (cnpj, cep, municipios, feriados)                                 | —                                                          |
 
 Cada bloqueio grava `trial.blocked` na auditoria. `GET /api/v0/companies/me` sempre mostra `plan` e `trialEndsAt`.
 
@@ -138,15 +139,25 @@ UPDATE companies SET plan = 'ACTIVE' WHERE cnpj = '...';
 
 `GET /api/v0/alerts` devolve `{ alerts: [{ code, severity, message, data }] }` sobre a empresa do usuário logado, ordenado `critical` → `warning` → `info`: certificado ausente/vencido/a vencer em 30 dias, trial vencido/a vencer em 5 dias, e notas `PENDING` paradas há mais de 10 minutos sem confirmação do fisco. Liberado mesmo com trial vencido.
 
+**Lembrete do DAS-MEI:** `DAS_DUE_SOON` (warning) nos 5 dias antes do vencimento e `DAS_DUE_TODAY` (critical) no dia, com `data: { competencia, vencimento, diasRestantes, feriadosConsiderados }`.
+
+- A guia de uma competência vence no dia 20 do mês seguinte. Se o dia 20 não for dia útil (fim de semana ou feriado nacional), vence no primeiro dia útil seguinte.
+- Os feriados vêm da BrasilAPI (`GET /lookup/feriados?ano=`, cache de 30 dias).
+- O "hoje" segue o fuso de São Paulo.
+- Com a BrasilAPI fora do ar, o cálculo usa só o fim de semana, `feriadosConsiderados` vem `false` e a mensagem avisa.
+- Falha no cálculo nunca derruba os outros alertas.
+- Prorrogações excepcionais do Comitê Gestor do Simples não entram no cálculo.
+- O sistema não sabe se a guia já foi paga: o lembrete aparece todo mês.
+
 ## Consultas públicas (BrasilAPI)
 
-`GET /api/v0/lookup/cnpj?cnpj=`, `/lookup/cep?cep=` e `/lookup/municipios?uf=` consultam a [BrasilAPI](https://brasilapi.com.br) (pública, sem chave) para o front preencher o onboarding e o cadastro de tomador:
+`GET /api/v0/lookup/cnpj?cnpj=`, `/lookup/cep?cep=`, `/lookup/municipios?uf=` e `/lookup/feriados?ano=` consultam a [BrasilAPI](https://brasilapi.com.br) (pública, sem chave) para o front preencher o onboarding e o cadastro de tomador:
 
 - **CNPJ:** razão social, `codigoMunicipio` (IBGE, 7 dígitos, o mesmo formato do `POST /companies`), e-mail, telefone, endereço, situação cadastral, MEI/Simples e CNAE principal. Os sócios (QSA) não são repassados.
 - **Avisos que nunca bloqueiam:** `CNPJ_INACTIVE`, `CNPJ_EXCLUDED_FROM_MEI`, `CNPJ_NOT_MEI` e `CNPJ_MUNICIPALITY_UNKNOWN`. A base da BrasilAPI vem dos dados abertos da Receita e pode estar defasada: uma MEI recém-aberta pode ainda não aparecer. Opção e exclusão do MEI na mesma data (artefato da base) contam como nunca ter sido MEI.
-- **Erros:** documento inválido → `400`, sem chamar a BrasilAPI (a máscara com espaço, ponto, hífen e barra é aceita; letras não); não encontrado → `404` (só quando a BrasilAPI responde 404 em JSON: um 404 em HTML, de proxy ou URL errada, conta como indisponível); BrasilAPI fora do ar ou lenta (timeout `BRASILAPI_TIMEOUT_MS`, padrão 5 s) → `503`, e o front libera o preenchimento manual.
-- **Cache em memória:** CNPJ 24 h, CEP 7 dias, municípios 30 dias, "não encontrado" 1 h. Falha não fica em cache. Cheio (5 000 itens), descarta primeiro os vencidos.
-- **Privacidade:** o documento vai na query string, que o access log descarta, e não aparece em log de erro. Rate limit de 20/min no CNPJ e 30/min no CEP por cliente.
+- **Erros:** documento inválido → `400`, sem chamar a BrasilAPI (a máscara com espaço, ponto, hífen e barra é aceita; letras não); não encontrado → `404` (só no CNPJ e no CEP, e só quando a BrasilAPI responde 404 em JSON: um 404 em HTML, de proxy ou URL errada, conta como indisponível; em municípios e feriados a UF ou o ano já foram validados, então 404 ou lista vazia é `503`); BrasilAPI fora do ar ou lenta (timeout `BRASILAPI_TIMEOUT_MS`, padrão 5 s) → `503`, e o front libera o preenchimento manual.
+- **Cache em memória:** CNPJ 24 h, CEP 7 dias, municípios 30 dias, feriados 30 dias, "não encontrado" 1 h. Falha não fica em cache. Cheio (5 000 itens no CNPJ e no CEP), descarta primeiro os vencidos. O cache de feriados cabe os 300 anos aceitos (1900 a 2199), então girar anos não expulsa o ano corrente que o `GET /alerts` usa.
+- **Privacidade:** o documento vai na query string, que o access log descarta, e não aparece em log de erro. Rate limit de 20/min no CNPJ e nos feriados e 30/min no CEP por cliente.
 - **Acesso:** liberado para quem ainda não tem empresa (onboarding) e com trial vencido, porque só lê dado público.
 
 ## Validação de documento (CPF/CNPJ)

@@ -105,3 +105,14 @@ export class MunicipiosResponseModel {
   @ApiProperty({ example: 'SP' }) uf: string
   @ApiProperty({ type: [MunicipioModel] }) municipios: MunicipioModel[]
 }
+
+export class FeriadoModel {
+  @ApiProperty({ example: '2026-11-20' }) data: string
+  @ApiProperty({ example: 'Dia da consciência negra' }) nome: string
+  @ApiProperty({ example: 'national' }) tipo: string
+}
+
+export class FeriadosResponseModel {
+  @ApiProperty({ example: 2026 }) ano: number
+  @ApiProperty({ type: [FeriadoModel] }) feriados: FeriadoModel[]
+}

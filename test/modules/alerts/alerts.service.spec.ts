@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing'
 import { AlertsService } from '@/modules/alerts/alerts.service'
 import { CompaniesService } from '@/modules/companies/companies.service'
 import { InvoicesService } from '@/modules/invoices/invoices.service'
+import { DasService } from '@/modules/das/das.service'
 
 const userId = 'user-1'
 const DAY = 24 * 3600 * 1000
@@ -22,6 +23,13 @@ describe('AlertsService', () => {
     isTrialExpired: ReturnType<typeof mock>
   }
   let invoices: { countStalePending: ReturnType<typeof mock> }
+  let das: { current: ReturnType<typeof mock> }
+  const dasLonge = {
+    competencia: '2026-10',
+    vencimento: '2026-11-23',
+    diasRestantes: 20,
+    feriadosConsiderados: true,
+  }
 
   beforeEach(async () => {
     companies = {
@@ -29,11 +37,13 @@ describe('AlertsService', () => {
       isTrialExpired: mock(() => false),
     }
     invoices = { countStalePending: mock(async () => 0) }
+    das = { current: mock(async () => dasLonge) }
     const moduleRef = await Test.createTestingModule({
       providers: [
         AlertsService,
         { provide: CompaniesService, useValue: companies },
         { provide: InvoicesService, useValue: invoices },
+        { provide: DasService, useValue: das },
       ],
     }).compile()
     service = moduleRef.get(AlertsService)
@@ -155,5 +165,64 @@ describe('AlertsService', () => {
     ])
     expect(alerts[0].severity).toBe('critical')
     expect(alerts[1].severity).toBe('warning')
+  })
+
+  it('avisa DAS_DUE_SOON nos 5 dias antes do vencimento do DAS', async () => {
+    das.current.mockResolvedValue({ ...dasLonge, diasRestantes: 3 })
+    const { alerts } = await service.forUser(userId)
+    expect(alerts).toEqual([
+      {
+        code: 'DAS_DUE_SOON',
+        severity: 'warning',
+        message:
+          'O DAS de outubro/2026 vence em 23/11/2026 (em 3 dias). Pague pelo PGMEI ou pelo app MEI.',
+        data: {
+          competencia: '2026-10',
+          vencimento: '2026-11-23',
+          diasRestantes: 3,
+          feriadosConsiderados: true,
+        },
+      },
+    ])
+  })
+
+  it('no dia do vencimento o aviso é DAS_DUE_TODAY e crítico', async () => {
+    das.current.mockResolvedValue({ ...dasLonge, diasRestantes: 0 })
+    const { alerts } = await service.forUser(userId)
+    expect(alerts[0]).toMatchObject({
+      code: 'DAS_DUE_TODAY',
+      severity: 'critical',
+      message:
+        'O DAS de outubro/2026 vence hoje (23/11/2026). Pague pelo PGMEI ou pelo app MEI.',
+    })
+  })
+
+  it('a 6 dias ou mais do vencimento não há aviso de DAS', async () => {
+    das.current.mockResolvedValue({ ...dasLonge, diasRestantes: 6 })
+    expect((await service.forUser(userId)).alerts).toEqual([])
+  })
+
+  it('sem a lista de feriados, a mensagem avisa que a data pode mudar', async () => {
+    das.current.mockResolvedValue({
+      ...dasLonge,
+      vencimento: '2026-11-20',
+      diasRestantes: 1,
+      feriadosConsiderados: false,
+    })
+    const { alerts } = await service.forUser(userId)
+    expect(alerts[0].message).toBe(
+      'O DAS de outubro/2026 vence em 20/11/2026 (em 1 dia). Pague pelo PGMEI ou pelo app MEI. Não foi possível conferir os feriados: se essa data for feriado, o vencimento passa para o próximo dia útil.'
+    )
+  })
+
+  it('falha no cálculo do DAS não derruba os outros alertas', async () => {
+    das.current.mockRejectedValue(new Error('boom'))
+    companies.findMine.mockResolvedValue({
+      ...healthyCompany,
+      hasCertificate: false,
+      certificateExpiry: null,
+    })
+    const { alerts } = await service.forUser(userId)
+    expect(alerts.map((a) => a.code)).toEqual(['CERTIFICATE_MISSING'])
   })
 })

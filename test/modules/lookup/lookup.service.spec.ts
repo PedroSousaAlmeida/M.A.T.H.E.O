@@ -32,7 +32,7 @@ const mei: CnpjData = {
 
 function build(
   overrides: Partial<
-    Record<'cnpj' | 'cep' | 'municipios', ReturnType<typeof mock>>
+    Record<'cnpj' | 'cep' | 'municipios' | 'feriados', ReturnType<typeof mock>>
   > = {}
 ) {
   let now = 1_000_000
@@ -40,6 +40,7 @@ function build(
     cnpj: overrides.cnpj ?? mock(async () => mei),
     cep: overrides.cep ?? mock(async () => null),
     municipios: overrides.municipios ?? mock(async () => []),
+    feriados: overrides.feriados ?? mock(async () => []),
   }
   const service = new LookupService(
     client as unknown as BrasilApiClient,
@@ -223,5 +224,42 @@ describe('LookupService', () => {
     })
     await service.municipios('SP')
     expect(client.municipios).toHaveBeenCalledTimes(1)
+  })
+
+  it('feriados do ano ficam em cache e respondem { ano, feriados }', async () => {
+    const lista = [
+      { data: '2026-11-20', nome: 'Consciência negra', tipo: 'national' },
+    ]
+    const { service, client } = build({ feriados: mock(async () => lista) })
+    expect(await service.feriados(2026)).toEqual({ ano: 2026, feriados: lista })
+    await service.feriados(2026)
+    expect(client.feriados).toHaveBeenCalledTimes(1)
+  })
+
+  it('feriados indisponíveis respondem 503 e não ficam em cache', async () => {
+    const { service, client } = build({
+      feriados: mock(async () => {
+        throw new LookupUnavailableError('down')
+      }),
+    })
+    for (let i = 0; i < 2; i++) {
+      await expect(service.feriados(2026)).rejects.toBeInstanceOf(
+        ServiceUnavailableException
+      )
+    }
+    expect(client.feriados).toHaveBeenCalledTimes(2)
+  })
+
+  it('girar todos os anos aceitos (1900 a 2199) não expulsa o ano corrente do cache', async () => {
+    const { service, client } = build({
+      feriados: mock(async (ano: number) => [
+        { data: `${ano}-01-01`, nome: 'Ano novo', tipo: 'national' },
+      ]),
+    })
+    await service.feriados(2026)
+    for (let ano = 1900; ano <= 2199; ano++) await service.feriados(ano)
+    const chamadas = client.feriados.mock.calls.length
+    await service.feriados(2026)
+    expect(client.feriados.mock.calls.length).toBe(chamadas)
   })
 })

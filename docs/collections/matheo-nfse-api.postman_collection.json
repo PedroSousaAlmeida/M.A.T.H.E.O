@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "MATHEO NFS-e API",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "description": "Backend emissor de NFS-e para MEI. Todas as rotas ficam sob {{baseUrl}} (= http://localhost:3000/api/v0). Exceto /health, todas exigem o access token do Keycloak. A collection ja vem com OAuth 2.0 (Authorization Code + PKCE) apontando para o realm de dev (client publico matheo-postman, sem secret): suba o Keycloak (bun run keycloak:start), abra Authorization na collection e clique em 'Get New Access Token'. Usuario de dev: dev@matheo.local / matheo-dev. A versao desta collection (info.version) acompanha a versao do package.json.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -596,7 +596,7 @@
                 "alerts"
               ]
             },
-            "description": "Avisos calculados sobre a empresa logada: certificado ausente/vencido/a vencer, trial vencido/a vencer, notas PENDING paradas ha mais de 10 min. Resposta { alerts: [{ code, severity, message, data }] }, ordenada critical > warning > info. Liberado com trial vencido."
+            "description": "Avisos calculados sobre a empresa logada: certificado ausente/vencido/a vencer, trial vencido/a vencer, notas PENDING paradas ha mais de 10 min e lembrete do DAS-MEI (DAS_DUE_SOON nos 5 dias antes, DAS_DUE_TODAY no dia; vencimento no dia 20 ajustado para dia util pelos feriados nacionais). Resposta { alerts: [{ code, severity, message, data }] }, ordenada critical > warning > info. Liberado com trial vencido."
           },
           "response": []
         }
@@ -724,6 +724,30 @@
               ]
             },
             "description": "Lista { uf, municipios: [{ codigo, nome }] } com o codigo IBGE de 7 digitos, para o seletor de municipio."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /lookup/feriados — feriados nacionais do ano",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/lookup/feriados?ano=2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "lookup",
+                "feriados"
+              ],
+              "query": [
+                {
+                  "key": "ano",
+                  "value": "2026"
+                }
+              ]
+            },
+            "description": "Feriados nacionais do ano (BrasilAPI), { ano, feriados: [{ data, nome, tipo }] }. Usados no calculo do vencimento do DAS (alertas DAS_DUE_SOON/DAS_DUE_TODAY). 400 ano fora de 1900-2199; 503 BrasilAPI fora."
           },
           "response": []
         }

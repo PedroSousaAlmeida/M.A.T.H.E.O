@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { Transform } from 'class-transformer'
-import { IsIn, Matches } from 'class-validator'
+import { IsIn, IsInt, Max, Min, Matches } from 'class-validator'
 import { IsCnpj } from '../../../common/validators/document'
 
 export const UFS = [
@@ -65,4 +65,19 @@ export class MunicipiosQueryDto {
   )
   @IsIn(UFS, { message: 'uf must be a Brazilian state (e.g. SP)' })
   uf: string
+}
+
+export class FeriadosQueryDto {
+  @ApiProperty({ example: 2026, minimum: 1900, maximum: 2199 })
+  // Só 4 dígitos viram número: '2026.0', '0x7ea', '2.026e3' e '' ficam como
+  // texto e caem no @IsInt (400), em vez de o Number() aceitar.
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && /^\d{4}$/.test(value.trim()) ?
+      Number(value.trim())
+    : value
+  )
+  @IsInt({ message: 'ano must be a 4-digit year' })
+  @Min(1900)
+  @Max(2199)
+  ano: number
 }
