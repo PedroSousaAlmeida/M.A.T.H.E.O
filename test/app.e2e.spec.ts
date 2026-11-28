@@ -333,6 +333,36 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
       .send({ telefone: '11999998888' })
     expect(updateAfterExpiry.status).toBe(200)
 
+    // PATCH com null limpa os campos opcionais; nos obrigatórios, null é 400 (e não 500).
+    const filled = await request(server)
+      .patch('/api/v0/companies/me')
+      .set(auth)
+      .send({ email: 'mei@exemplo.com', inscricaoMunicipal: '999' })
+    expect(filled.status).toBe(200)
+    expect(filled.body).toMatchObject({
+      email: 'mei@exemplo.com',
+      inscricaoMunicipal: '999',
+      telefone: '11999998888',
+    })
+    const cleared = await request(server)
+      .patch('/api/v0/companies/me')
+      .set(auth)
+      .send({ email: null, inscricaoMunicipal: null, telefone: null })
+    expect(cleared.status).toBe(200)
+    expect(cleared.body).toMatchObject({
+      email: null,
+      inscricaoMunicipal: null,
+      telefone: null,
+      razaoSocial: 'E2E LTDA',
+    })
+    for (const field of ['razaoSocial', 'codigoMunicipio']) {
+      const nulled = await request(server)
+        .patch('/api/v0/companies/me')
+        .set(auth)
+        .send({ [field]: null })
+      expect(nulled.status).toBe(400)
+    }
+
     const alertsExpired = await request(server).get('/api/v0/alerts').set(auth)
     expect(alertsExpired.status).toBe(200)
     expect(alertsExpired.body.alerts).toEqual(

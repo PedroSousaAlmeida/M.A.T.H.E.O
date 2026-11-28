@@ -2193,7 +2193,9 @@
           "inscricaoMunicipal": {
             "type": "string",
             "example": "123456",
-            "maxLength": 20
+            "maxLength": 20,
+            "nullable": true,
+            "description": "`null` limpa o campo"
           },
           "codigoMunicipio": {
             "type": "string",
@@ -2202,12 +2204,15 @@
           },
           "email": {
             "type": "string",
-            "example": "contato@exemplo.com"
+            "example": "contato@exemplo.com",
+            "nullable": true,
+            "description": "`null` limpa o campo"
           },
           "telefone": {
             "type": "string",
             "example": "11999999999",
-            "description": "10 ou 11 dígitos"
+            "description": "10 ou 11 dígitos. `null` limpa o campo",
+            "nullable": true
           }
         }
       },
