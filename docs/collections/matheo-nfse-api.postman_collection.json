@@ -726,6 +726,30 @@
             "description": "Lista { uf, municipios: [{ codigo, nome }] } com o codigo IBGE de 7 digitos, para o seletor de municipio."
           },
           "response": []
+        },
+        {
+          "name": "GET /lookup/feriados — feriados nacionais do ano",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/lookup/feriados?ano=2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "lookup",
+                "feriados"
+              ],
+              "query": [
+                {
+                  "key": "ano",
+                  "value": "2026"
+                }
+              ]
+            },
+            "description": "Feriados nacionais do ano (BrasilAPI), { ano, feriados: [{ data, nome, tipo }] }. Usados no calculo do vencimento do DAS (alertas DAS_DUE_SOON/DAS_DUE_TODAY). 400 ano fora de 1900-2199; 503 BrasilAPI fora."
+          },
+          "response": []
         }
       ]
     },
