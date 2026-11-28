@@ -22,12 +22,20 @@ Logto admin: http://localhost:3002 — crie um **API Resource** com o indicador 
 
 Containers (`NODE_ENV=production` no `Dockerfile`) sempre logam JSON estruturado; `LOG_PRETTY=true` força saída legível para humanos mesmo em produção.
 
-## Testes
+## Testes, lint e qualidade
 
 ```bash
 bun test                                  # unitários (test/, espelho de src/)
-bun run test:e2e                          # e2e com Postgres do compose e gateway fake
+bun run test:coverage                     # unitários + gate de 80% (linhas e funções, por arquivo)
+bun run test:e2e                          # e2e com Postgres real e gateway fake (precisa de E2E_DATABASE_URL ou DATABASE_URL migrado)
+bun run lint                              # oxlint em src/, test/ e scripts/ (`any` é erro)
+bun run typecheck                         # tsc --noEmit
+bun audit --audit-level=high              # dependências vulneráveis
 ```
+
+O gate de cobertura fica no `bunfig.toml` (`coverageThreshold`). Ficam fora da conta, como manda o padrão de testes: `*.module.ts`, controllers, DTOs, decorators de metadata, `main.ts`/`app.setup.ts`, o `PrismaService` (coberto pelo e2e) e o client gerado em `generated/`. Testes novos têm a descrição em português.
+
+Sem Docker, o e2e roda num Postgres local: `createdb matheo_e2e`, `DATABASE_URL=postgresql://<user>@localhost:5432/matheo_e2e bunx --bun prisma migrate deploy` e `E2E_DATABASE_URL=<mesma url> bun run test:e2e`.
 
 ## Ambientes NFS-e
 
@@ -117,14 +125,17 @@ UPDATE companies SET plan = 'ACTIVE' WHERE cnpj = '...';
 
 `CreateCompanyDto.cnpj`, `CreateCustomerDto.documento`/`UpdateCustomerDto.documento` e `CreateInvoiceDto.tomadorDocumento` validam o **dígito verificador** de CPF/CNPJ (mod-11), não só formato/tamanho — sequências com todos os dígitos iguais também são rejeitadas. Documento inválido → `400` com mensagem citando o campo (`"<campo> must be a valid CPF or CNPJ"` / `"<campo> must be a valid CNPJ"`).
 
-## Versionamento
+## Versionamento e pipeline
 
-O projeto segue [SemVer](https://semver.org). Enquanto estiver em alfa o *major* fica em `0` e só `minor`/`patch` sobem (`0.1.0` → `0.1.1` → `0.2.0`…). A versão em `package.json` é a fonte da verdade:
+O projeto segue [SemVer](https://semver.org) e o fluxo de branches da empresa: `<tipo>/*` → `dev` → `qas` → `main`, sempre por PR. Enquanto estiver em alfa o *major* fica em `0`. A versão em `package.json` é a fonte da verdade:
 
-- `docs/collections/*.postman_collection.json` deve ter `info.version` igual — `bun run version:check` valida.
-- Todo PR para `main` precisa subir a versão (`.github/workflows/version.yml` compara com a `main` e recusa versão igual, menor ou já tagueada).
-- No merge em `main` a action cria a tag `vX.Y.Z` e a GitHub Release (marcada como *pre-release* enquanto major = 0). Se a tag já existir, ela valida que aponta pra mesma versão.
-- `.github/workflows/ci.yml` roda typecheck, testes unitários e o `version:check` em todo PR.
+- `docs/collections/*.postman_collection.json` deve ter `info.version` igual (`bun run version:check` valida).
+- O **bump** é feito na `dev`, antes do PR `dev` → `qas`, num commit `chore(release): X.Y.Z`. O job **Bump de versão** do CI recusa PR para `qas`/`main` com versão já lançada ou não maior que a última release.
+- **`ci.yml`** (PR para `dev`/`qas`/`main` e push na `dev`): auditoria de dependências, lint, typecheck, testes com cobertura, e2e com Postgres, versão/OpenAPI e build da imagem Docker com smoke test em `/health`.
+- **`gitleaks.yml`**: varredura de segredos em push e PR das branches longas.
+- **`release-rc.yml`** (push em `qas` e em `hotfix/**`): roda o CI e cria a tag `vX.Y.Z-rc.N` + GitHub pre-release.
+- **`release.yml`** (push em `main`): cria a tag oficial `vX.Y.Z` + GitHub Release. Não faz deploy.
+- Tags são criadas só pelos workflows. As actions de terceiros ficam fixadas por SHA, e o Dependabot abre PRs semanais para a `dev`.
 
 ## Postman
 
