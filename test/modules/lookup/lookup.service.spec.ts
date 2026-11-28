@@ -157,31 +157,44 @@ describe('LookupService', () => {
   it('guarda o CNPJ em cache por 24h e consulta de novo depois', async () => {
     const { service, client, advance } = build()
     await service.cnpj('11222333000181')
+    advance(24 * 3600_000 - 1)
     await service.cnpj('11222333000181')
     expect(client.cnpj).toHaveBeenCalledTimes(1)
 
-    advance(24 * 3600_000 + 1)
+    advance(2)
     await service.cnpj('11222333000181')
     expect(client.cnpj).toHaveBeenCalledTimes(2)
   })
 
-  it('CNPJ não encontrado fica em cache curto (1h), e falha de rede não fica em cache', async () => {
-    const naoAchou = build({ cnpj: mock(async () => null) })
-    await naoAchou.service.cnpj('11222333000181').catch(() => undefined)
-    await naoAchou.service.cnpj('11222333000181').catch(() => undefined)
-    expect(naoAchou.client.cnpj).toHaveBeenCalledTimes(1)
-    naoAchou.advance(3600_000 + 1)
-    await naoAchou.service.cnpj('11222333000181').catch(() => undefined)
-    expect(naoAchou.client.cnpj).toHaveBeenCalledTimes(2)
+  it('CNPJ não encontrado fica em cache curto (1h) e continua respondendo 404', async () => {
+    const { service, client, advance } = build({ cnpj: mock(async () => null) })
+    await expect(service.cnpj('11222333000181')).rejects.toBeInstanceOf(
+      NotFoundException
+    )
+    advance(3600_000 - 1)
+    await expect(service.cnpj('11222333000181')).rejects.toBeInstanceOf(
+      NotFoundException
+    )
+    expect(client.cnpj).toHaveBeenCalledTimes(1)
+    advance(2)
+    await expect(service.cnpj('11222333000181')).rejects.toBeInstanceOf(
+      NotFoundException
+    )
+    expect(client.cnpj).toHaveBeenCalledTimes(2)
+  })
 
-    const fora = build({
+  it('falha de rede não fica em cache: toda tentativa consulta de novo e responde 503', async () => {
+    const { service, client } = build({
       cnpj: mock(async () => {
         throw new LookupUnavailableError('down')
       }),
     })
-    await fora.service.cnpj('11222333000181').catch(() => undefined)
-    await fora.service.cnpj('11222333000181').catch(() => undefined)
-    expect(fora.client.cnpj).toHaveBeenCalledTimes(2)
+    for (let i = 0; i < 2; i++) {
+      await expect(service.cnpj('11222333000181')).rejects.toBeInstanceOf(
+        ServiceUnavailableException
+      )
+    }
+    expect(client.cnpj).toHaveBeenCalledTimes(2)
   })
 
   it('CEP: devolve o endereço; inexistente é 404', async () => {

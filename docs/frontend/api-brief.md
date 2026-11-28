@@ -53,18 +53,18 @@ Um MEI (microempreendedor) cadastra sua empresa e o certificado digital uma vez,
 }
 ```
 
-| Código | Quando                                                                                                                                        | O que a UI faz                                                             |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| 400    | corpo inválido (`message: "Validation failed"`, `details: ["cnpj must be a valid CNPJ", "documento must be a valid CPF or CNPJ", ...]`)       | mostrar erros por campo (as mensagens citam o nome do campo)               |
-| 401    | sem token / token inválido ou expirado                                                                                                        | renovar token pelo SDK ou mandar pro login                                 |
-| 404    | empresa ainda não cadastrada (`GET /companies/me`) ou nota não encontrada                                                                     | onboarding / lista vazia                                                   |
-| 409    | já existe empresa para o usuário; CNPJ já usado; documento de cliente já cadastrado; cancelar nota que não está `ISSUED`; emissão concorrente | mensagem direta                                                            |
-| 422    | certificado ausente/vencido/inválido; **nota rejeitada pelo fisco** (`details.code`, `details.reason`)                                        | destacar o motivo; oferecer corrigir e reemitir                            |
-| 402    | trial de 30 dias vencido, em rota bloqueada (`details.trialEndsAt`) — ver seção 5.1 para quais rotas                                          | tela de planos                                                             |
-| 429    | limite de requisições (60/min geral, 10/min para emitir)                                                                                      | aguardar                                                                   |
-| 502    | API Nacional fora do ar — nota fica `PENDING`                                                                                                 | avisar "tente de novo em instantes"; a nota aparece na lista como pendente |
-| 503    | Keycloak/JWKS inacessível                                                                                                                     | tela de erro genérica                                                      |
-| 500    | erro interno                                                                                                                                  | tela de erro genérica                                                      |
+| Código | Quando                                                                                                                                        | O que a UI faz                                                                         |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 400    | corpo inválido (`message: "Validation failed"`, `details: ["cnpj must be a valid CNPJ", "documento must be a valid CPF or CNPJ", ...]`)       | mostrar erros por campo (as mensagens citam o nome do campo)                           |
+| 401    | sem token / token inválido ou expirado                                                                                                        | renovar token pelo SDK ou mandar pro login                                             |
+| 404    | empresa ainda não cadastrada (`GET /companies/me`) ou nota não encontrada                                                                     | onboarding / lista vazia                                                               |
+| 409    | já existe empresa para o usuário; CNPJ já usado; documento de cliente já cadastrado; cancelar nota que não está `ISSUED`; emissão concorrente | mensagem direta                                                                        |
+| 422    | certificado ausente/vencido/inválido; **nota rejeitada pelo fisco** (`details.code`, `details.reason`)                                        | destacar o motivo; oferecer corrigir e reemitir                                        |
+| 402    | trial de 30 dias vencido, em rota bloqueada (`details.trialEndsAt`) — ver seção 5.1 para quais rotas                                          | tela de planos                                                                         |
+| 429    | limite de requisições (60/min geral, 10/min para emitir, 20/min em `/lookup/cnpj`, 30/min em `/lookup/cep`)                                   | aguardar                                                                               |
+| 502    | API Nacional fora do ar — nota fica `PENDING`                                                                                                 | avisar "tente de novo em instantes"; a nota aparece na lista como pendente             |
+| 503    | Keycloak/JWKS inacessível; em `/lookup/*`, BrasilAPI fora do ar ou lenta                                                                      | tela de erro genérica; em `/lookup/*`, **não** bloqueie: libere o preenchimento manual |
+| 500    | erro interno                                                                                                                                  | tela de erro genérica                                                                  |
 
 Paginação: `?page=1&limit=20` → `{ "data": [...], "page": 1, "limit": 20, "total": 37 }`.
 
@@ -264,7 +264,7 @@ Cada item: `{ id, occurredAt, action, entityType, entityId, outcome: "SUCCESS" |
 
 A API consulta a BrasilAPI por você (não chame a BrasilAPI direto do front). Todas exigem token, mas funcionam **antes de existir empresa** (onboarding) e com trial vencido.
 
-**`GET /lookup/cnpj?cnpj=`** (com ou sem máscara) → dados públicos do CNPJ:
+**`GET /lookup/cnpj?cnpj=`** (com ou sem máscara: espaço, ponto, hífen e barra; letras dão `400`) → dados públicos do CNPJ:
 
 ```json
 {
@@ -306,11 +306,11 @@ A API consulta a BrasilAPI por você (não chame a BrasilAPI direto do front). T
 | `CNPJ_NOT_MEI`              | warning  | a base pública não mostra como MEI (pode ser MEI recém-aberta)   |
 | `CNPJ_MUNICIPALITY_UNKNOWN` | info     | sem código IBGE: peça para escolher o município na lista         |
 
-- **Erros:** `400` documento inválido (dígito verificador), `404` CNPJ desconhecido (siga com preenchimento manual), `503` BrasilAPI fora do ar ou lenta (siga com preenchimento manual, sem erro bloqueante), `429` muitas consultas (20 por minuto).
+- **Erros:** `400` documento inválido (dígito verificador), `404` CNPJ desconhecido (siga com preenchimento manual), `503` BrasilAPI fora do ar ou lenta (siga com preenchimento manual, sem erro bloqueante), `429` muitas consultas (20 por minuto no CNPJ, 30 no CEP).
 
-**`GET /lookup/cep?cep=`** → `{ cep, uf, cidade, bairro, logradouro, codigoMunicipio }`, com `codigoMunicipio` no formato IBGE. `404` CEP inexistente, `503` fora do ar.
+**`GET /lookup/cep?cep=`** (com ou sem máscara) → `{ cep, uf, cidade, bairro, logradouro, codigoMunicipio }`, com `codigoMunicipio` no formato IBGE. `400` CEP inválido, `404` CEP inexistente, `503` fora do ar, `429` acima de 30 por minuto.
 
-**`GET /lookup/municipios?uf=SP`** → `{ uf, municipios: [{ codigo, nome }] }`, para o seletor de município (o `codigo` vai direto no `codigoMunicipio`). Cacheável no front: a lista quase nunca muda.
+**`GET /lookup/municipios?uf=SP`** → `{ uf, municipios: [{ codigo, nome }] }`, para o seletor de município (o `codigo` vai direto no `codigoMunicipio`). `400` UF inválida, `503` fora do ar. Cacheável no front: a lista quase nunca muda.
 
 ## 5. Registro, onboarding e o "gate" por estado
 
@@ -339,6 +339,7 @@ Regras:
 | `GET /invoices`, `GET /invoices/:id`, `/xml`, `/pdf`, `POST /invoices/:id/cancel` | `POST /invoices`                                                             |
 | `GET /customers`, `GET /customers/:id`                                            | `POST /customers`, `PATCH /customers/:id`, `DELETE /customers/:id`           |
 | `GET /audit-logs`, `GET /alerts`, `GET /health` (público)                         | —                                                                            |
+| `GET /lookup/cnpj`, `GET /lookup/cep`, `GET /lookup/municipios`                   | —                                                                            |
 
 Ou seja: a empresa nunca fica "presa" sem conseguir ver ou baixar o que já emitiu, nem sem poder atualizar seus próprios dados ou trocar o certificado — só não consegue **criar coisas novas** (nota, cliente) nem **alterar/excluir clientes** até assinar um plano.
 

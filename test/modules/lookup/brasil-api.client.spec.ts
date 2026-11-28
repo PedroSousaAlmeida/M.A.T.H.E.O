@@ -110,6 +110,50 @@ describe('BrasilApiClient', () => {
     expect(data?.codigoMunicipio).toBeNull()
   })
 
+  it('CNAE numérico volta com 7 dígitos (zero à esquerda) e CNAE vazio ou 0 vira null', async () => {
+    const agro = client(() => json({ ...cnpjMei, cnae_fiscal: 111301 }))
+    expect((await agro.api.cnpj('11222333000181'))?.cnaePrincipal?.codigo).toBe(
+      '0111301'
+    )
+    for (const vazio of ['', '   ', 0]) {
+      const { api } = client(() => json({ ...cnpjMei, cnae_fiscal: vazio }))
+      expect((await api.cnpj('11222333000181'))?.cnaePrincipal).toBeNull()
+    }
+  })
+
+  it('código IBGE com espaços nas pontas ainda é aceito', async () => {
+    const { api } = client(() =>
+      json({ ...cnpjMei, codigo_municipio_ibge: ' 3550308 ' })
+    )
+    expect((await api.cnpj('11222333000181'))?.codigoMunicipio).toBe('3550308')
+  })
+
+  it('razão social só com espaços é resposta inválida (503), e CEP/CNPJ saem só com dígitos', async () => {
+    const semNome = client(() => json({ ...cnpjMei, razao_social: '   ' }))
+    await expect(semNome.api.cnpj('11222333000181')).rejects.toBeInstanceOf(
+      LookupUnavailableError
+    )
+    const mascarado = client(() =>
+      json({ ...cnpjMei, cnpj: '11.222.333/0001-81', cep: '01310-100' })
+    )
+    const data = await mascarado.api.cnpj('11222333000181')
+    expect(data?.cnpj).toBe('11222333000181')
+    expect(data?.endereco.cep).toBe('01310100')
+  })
+
+  it('404 que não é JSON (proxy ou URL errada) é indisponibilidade, não "não existe"', async () => {
+    const { api } = client(
+      () =>
+        new Response('<html>Not Found</html>', {
+          status: 404,
+          headers: { 'content-type': 'text/html' },
+        })
+    )
+    await expect(api.cnpj('11222333000181')).rejects.toBeInstanceOf(
+      LookupUnavailableError
+    )
+  })
+
   it('aceita URL base com barra no final', async () => {
     const { api, calls } = client(
       () => json(cnpjMei),
@@ -180,6 +224,21 @@ describe('BrasilApiClient', () => {
     expect(calls[0]).toBe('https://brasilapi.test/api/cep/v2/01310100')
   })
 
+  it('CEP com código IBGE numérico não derruba a consulta', async () => {
+    const { api } = client(() =>
+      json({
+        cep: '01310-100',
+        state: 'SP',
+        city: 'São Paulo',
+        ibge: { city: 3550308 },
+      })
+    )
+    expect(await api.cep('01310100')).toMatchObject({
+      cep: '01310100',
+      codigoMunicipio: '3550308',
+    })
+  })
+
   it('CEP inexistente (404) devolve null', async () => {
     const { api } = client(() => json({ message: 'not found' }, 404))
     expect(await api.cep('00000000')).toBeNull()
@@ -197,5 +256,28 @@ describe('BrasilApiClient', () => {
       { codigo: '3500204', nome: 'ADOLFO' },
     ])
     expect(calls[0]).toBe('https://brasilapi.test/api/ibge/municipios/v1/SP')
+  })
+
+  it('municípios: apara nomes e códigos, descarta código que não tem 7 dígitos', async () => {
+    const { api } = client(() =>
+      json([
+        { nome: ' ADAMANTINA ', codigo_ibge: ' 3500105 ' },
+        { nome: 'QUEBRADO', codigo_ibge: '123' },
+        { nome: 'ADOLFO', codigo_ibge: 3500204 },
+      ])
+    )
+    expect(await api.municipios('SP')).toEqual([
+      { codigo: '3500105', nome: 'ADAMANTINA' },
+      { codigo: '3500204', nome: 'ADOLFO' },
+    ])
+  })
+
+  it('lista de municípios vazia, ou 404 para uma UF válida, é indisponibilidade', async () => {
+    for (const resposta of [() => json([]), () => json({ message: 'x' }, 404)]) {
+      const { api } = client(resposta)
+      await expect(api.municipios('SP')).rejects.toBeInstanceOf(
+        LookupUnavailableError
+      )
+    }
   })
 })

@@ -64,7 +64,7 @@ const date = z.string().nullish()
 // Só os campos usados. O resto da resposta (inclusive os sócios/QSA) é descartado.
 const cnpjSchema = z.object({
   cnpj: z.string(),
-  razao_social: z.string().min(1),
+  razao_social: z.string().trim().min(1),
   nome_fantasia: text,
   descricao_situacao_cadastral: text,
   opcao_pelo_mei: z.boolean().nullish(),
@@ -91,11 +91,11 @@ const cnpjSchema = z.object({
 
 const cepSchema = z.object({
   cep: z.string(),
-  state: z.string(),
-  city: z.string(),
+  state: z.string().trim().min(1),
+  city: z.string().trim().min(1),
   neighborhood: text,
   street: text,
-  ibge: z.object({ city: z.string().nullish() }).nullish(),
+  ibge: z.object({ city: z.union([z.number(), z.string()]).nullish() }).nullish(),
 })
 
 const municipiosSchema = z.array(
@@ -109,9 +109,19 @@ function clean(value: string | null | undefined): string | null {
 }
 
 function ibge(value: number | string | null | undefined): string | null {
-  const digits = value === null || value === undefined ? '' : String(value)
+  const digits = value === null || value === undefined ? '' : String(value).trim()
   return /^\d{7}$/.test(digits) ? digits : null
 }
+
+/** CNAE tem 7 dígitos; como número JSON perde o zero à esquerda (divisões 01–09). */
+function cnae(value: number | string | null | undefined): string | null {
+  const digits = value === null || value === undefined ? '' : String(value).trim()
+  if (!/^\d{1,7}$/.test(digits) || /^0+$/.test(digits)) return null
+  return digits.padStart(7, '0')
+}
+
+const onlyDigits = (value: string | null): string | null =>
+  value ? value.replace(/\D/g, '') || null : null
 
 /** Client da BrasilAPI. Sem chave; o CNPJ/CEP vai no path, nunca em log. */
 @Injectable()
@@ -139,8 +149,8 @@ export class BrasilApiClient {
       .filter(Boolean)
       .join(' ')
     return {
-      cnpj: raw.cnpj,
-      razaoSocial: raw.razao_social.trim(),
+      cnpj: raw.cnpj.replace(/\D/g, ''),
+      razaoSocial: raw.razao_social,
       nomeFantasia: clean(raw.nome_fantasia),
       situacaoCadastral: clean(raw.descricao_situacao_cadastral),
       mei: {
@@ -157,7 +167,7 @@ export class BrasilApiClient {
       municipio: clean(raw.municipio),
       uf: clean(raw.uf),
       endereco: {
-        cep: clean(raw.cep),
+        cep: onlyDigits(clean(raw.cep)),
         logradouro: logradouro || null,
         numero: clean(raw.numero),
         complemento: clean(raw.complemento),
@@ -165,13 +175,7 @@ export class BrasilApiClient {
       },
       email: clean(raw.email)?.toLowerCase() ?? null,
       telefone: telefone && /^\d{10,11}$/.test(telefone) ? telefone : null,
-      cnaePrincipal:
-        raw.cnae_fiscal === null || raw.cnae_fiscal === undefined ?
-          null
-        : {
-            codigo: String(raw.cnae_fiscal),
-            descricao: clean(raw.cnae_fiscal_descricao),
-          },
+      cnaePrincipal: cnaeOrNull(raw.cnae_fiscal, raw.cnae_fiscal_descricao),
       naturezaJuridica: clean(raw.natureza_juridica),
     }
   }
@@ -180,7 +184,7 @@ export class BrasilApiClient {
     const raw = await this.get(`/cep/v2/${cep}`, cepSchema, 'cep')
     if (!raw) return null
     return {
-      cep: raw.cep,
+      cep: raw.cep.replace(/\D/g, ''),
       uf: raw.state,
       cidade: raw.city,
       bairro: clean(raw.neighborhood),
@@ -189,15 +193,23 @@ export class BrasilApiClient {
     }
   }
 
-  async municipios(uf: string): Promise<MunicipioData[] | null> {
+  /** A UF já foi validada: 404 ou lista vazia aqui é falha do provedor, não "não existe". */
+  async municipios(uf: string): Promise<MunicipioData[]> {
     const raw = await this.get(
       `/ibge/municipios/v1/${uf}`,
       municipiosSchema,
       'municipios'
     )
-    return (
-      raw?.map((m) => ({ codigo: String(m.codigo_ibge), nome: m.nome })) ?? null
-    )
+    const list = (raw ?? []).flatMap((m) => {
+      const codigo = ibge(m.codigo_ibge)
+      const nome = m.nome.trim()
+      return codigo && nome ? [{ codigo, nome }] : []
+    })
+    if (list.length === 0) {
+      this.logger.warn('BrasilAPI municipios returned no usable entries')
+      throw new LookupUnavailableError('BrasilAPI municipios empty')
+    }
+    return list
   }
 
   /** GET com timeout. 404 = não existe (null); qualquer outra falha = indisponível. */
@@ -217,7 +229,9 @@ export class BrasilApiClient {
       this.logger.warn(`BrasilAPI ${kind} unreachable: ${errorName(error)}`)
       throw new LookupUnavailableError(`BrasilAPI ${kind} unreachable`)
     }
-    if (response.status === 404) return null
+    // Só 404 com corpo JSON é "não existe": um 404 em HTML vem de proxy ou de
+    // BRASILAPI_URL errada e não pode virar cache negativo.
+    if (response.status === 404 && isJson(response)) return null
     if (!response.ok) {
       this.logger.warn(`BrasilAPI ${kind} answered HTTP ${response.status}`)
       throw new LookupUnavailableError(
@@ -242,4 +256,16 @@ export class BrasilApiClient {
 
 function errorName(error: unknown): string {
   return error instanceof Error ? error.name : 'unknown'
+}
+
+function isJson(response: Response): boolean {
+  return (response.headers.get('content-type') ?? '').includes('application/json')
+}
+
+function cnaeOrNull(
+  codigo: number | string | null | undefined,
+  descricao: string | null | undefined
+): { codigo: string; descricao: string | null } | null {
+  const value = cnae(codigo)
+  return value ? { codigo: value, descricao: clean(descricao) } : null
 }

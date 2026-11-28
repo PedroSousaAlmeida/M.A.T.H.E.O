@@ -31,4 +31,20 @@ describe('TtlCache', () => {
     expect(cache.get('x')).toBeNull()
     expect(cache.get('y')).toBeUndefined()
   })
+
+  it('cheio, descarta primeiro os itens vencidos antes de expulsar um válido', () => {
+    let now = 0
+    const cache = new TtlCache<string>(3, () => now)
+    cache.set('valido', 'V', 10_000)
+    cache.set('curto1', 'x', 10)
+    cache.set('curto2', 'y', 10)
+    now = 100
+    cache.set('novo', 'N', 10_000)
+    expect(cache.get('valido')).toBe('V')
+    expect(cache.get('novo')).toBe('N')
+  })
+
+  it('não aceita limite menor que 1', () => {
+    expect(() => new TtlCache<string>(0, () => 0)).toThrow()
+  })
 })

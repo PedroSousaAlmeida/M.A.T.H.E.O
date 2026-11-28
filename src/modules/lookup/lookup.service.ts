@@ -48,7 +48,7 @@ export type CnpjLookup = CnpjData & { alertas: LookupAlert[] }
 export class LookupService {
   private readonly cnpjCache: TtlCache<CnpjData | null>
   private readonly cepCache: TtlCache<CepData | null>
-  private readonly municipiosCache: TtlCache<MunicipioData[] | null>
+  private readonly municipiosCache: TtlCache<MunicipioData[]>
 
   constructor(
     private readonly client: BrasilApiClient,
@@ -75,14 +75,19 @@ export class LookupService {
     return data
   }
 
+  /** Só resultado válido entra no cache; UF validada nunca é "não existe". */
   async municipios(
     uf: string
   ): Promise<{ uf: string; municipios: MunicipioData[] }> {
-    const data = await this.cached(this.municipiosCache, uf, TTL.municipios, () =>
-      this.client.municipios(uf)
-    )
-    if (!data) throw new NotFoundException('UF not found')
-    return { uf, municipios: data }
+    const hit = this.municipiosCache.get(uf)
+    if (hit) return { uf, municipios: hit }
+    try {
+      const municipios = await this.client.municipios(uf)
+      this.municipiosCache.set(uf, municipios, TTL.municipios)
+      return { uf, municipios }
+    } catch (error) {
+      throw unavailable(error)
+    }
   }
 
   /** Resultado e "não existe" ficam em cache; indisponibilidade não. */
@@ -99,14 +104,17 @@ export class LookupService {
       cache.set(key, value, value === null ? TTL.notFound : ttlMs)
       return value
     } catch (error) {
-      if (error instanceof LookupUnavailableError) {
-        throw new ServiceUnavailableException(
-          'Lookup service unavailable; fill the fields manually'
-        )
-      }
-      throw error
+      throw unavailable(error)
     }
   }
+}
+
+function unavailable(error: unknown): unknown {
+  return error instanceof LookupUnavailableError ?
+      new ServiceUnavailableException(
+        'Lookup service unavailable; fill the fields manually'
+      )
+    : error
 }
 
 function alertsFor(data: CnpjData): LookupAlert[] {

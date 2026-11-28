@@ -210,6 +210,20 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
     expect(invalido.status).toBe(400)
     expect(lookupCalls).toEqual([])
 
+    // Máscara é aceita; letras misturadas não são "limpas" em silêncio.
+    for (const sujo of ['abc11222333000181xyz', '11222333000181!']) {
+      const r = await request(server)
+        .get('/api/v0/lookup/cnpj')
+        .query({ cnpj: sujo })
+        .set(auth)
+      expect(r.status).toBe(400)
+    }
+    const cepSujo = await request(server)
+      .get('/api/v0/lookup/cep?cep=cep:01310100')
+      .set(auth)
+    expect(cepSujo.status).toBe(400)
+    expect(lookupCalls).toEqual([])
+
     const desconhecido = await request(server)
       .get('/api/v0/lookup/cnpj?cnpj=11444777000242')
       .set(auth)
@@ -469,6 +483,12 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
       .set(auth)
       .send({ telefone: '11999998888' })
     expect(updateAfterExpiry.status).toBe(200)
+
+    // Consultas públicas continuam liberadas com trial vencido.
+    const lookupAfterExpiry = await request(server)
+      .get('/api/v0/lookup/municipios?uf=SP')
+      .set(auth)
+    expect(lookupAfterExpiry.status).toBe(200)
 
     // PATCH com null limpa os campos opcionais; nos obrigatórios, null é 400 (e não 500).
     const filled = await request(server)
