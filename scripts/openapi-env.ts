@@ -12,5 +12,6 @@ const placeholders: Record<string, string> = {
   NFSE_ENV: 'fake',
   NODE_ENV: 'test',
   LOG_LEVEL: 'silent',
-};
-for (const [key, value] of Object.entries(placeholders)) process.env[key] ??= value;
+}
+for (const [key, value] of Object.entries(placeholders))
+  process.env[key] ??= value

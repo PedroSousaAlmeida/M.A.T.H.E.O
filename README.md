@@ -65,26 +65,26 @@ e envie em `PUT /api/v0/companies/me/certificate` (form-data: `file` + `password
 
 Todas as rotas, incluindo `/health`, vivem sob o prefixo `/api/v0`.
 
-| Método | Rota | Descrição |
-|---|---|---|
-| GET | /api/v0/health | health check (público) |
-| POST | /api/v0/companies | cria a empresa do usuário |
-| GET | /api/v0/companies/me | dados da empresa |
-| PATCH | /api/v0/companies/me | atualiza dados |
-| PUT | /api/v0/companies/me/certificate | multipart `file` (.pfx) + `password` |
-| POST | /api/v0/invoices | emite NFS-e |
-| GET | /api/v0/invoices?status=&page=&limit= | lista |
-| GET | /api/v0/invoices/:id | detalhe |
-| GET | /api/v0/invoices/:id/xml | XML da NFS-e |
-| GET | /api/v0/invoices/:id/pdf | DANFSe |
-| POST | /api/v0/invoices/:id/cancel | `{ motivo }` |
-| POST | /api/v0/customers | cria cliente (tomador) salvo |
-| GET | /api/v0/customers?search=&page=&limit= | lista clientes da empresa |
-| GET | /api/v0/customers/:id | detalhe do cliente |
-| PATCH | /api/v0/customers/:id | atualiza cliente |
-| DELETE | /api/v0/customers/:id | remove cliente (notas antigas ficam com `customerId = null`) |
-| GET | /api/v0/alerts | avisos da empresa (certificado, trial, notas paradas) |
-| GET | /api/v0/audit-logs?page=&limit=&action=&from=&to= | extrato de ações (auditoria) da empresa |
+| Método | Rota                                              | Descrição                                                    |
+| ------ | ------------------------------------------------- | ------------------------------------------------------------ |
+| GET    | /api/v0/health                                    | health check (público)                                       |
+| POST   | /api/v0/companies                                 | cria a empresa do usuário                                    |
+| GET    | /api/v0/companies/me                              | dados da empresa                                             |
+| PATCH  | /api/v0/companies/me                              | atualiza dados                                               |
+| PUT    | /api/v0/companies/me/certificate                  | multipart `file` (.pfx) + `password`                         |
+| POST   | /api/v0/invoices                                  | emite NFS-e                                                  |
+| GET    | /api/v0/invoices?status=&page=&limit=             | lista                                                        |
+| GET    | /api/v0/invoices/:id                              | detalhe                                                      |
+| GET    | /api/v0/invoices/:id/xml                          | XML da NFS-e                                                 |
+| GET    | /api/v0/invoices/:id/pdf                          | DANFSe                                                       |
+| POST   | /api/v0/invoices/:id/cancel                       | `{ motivo }`                                                 |
+| POST   | /api/v0/customers                                 | cria cliente (tomador) salvo                                 |
+| GET    | /api/v0/customers?search=&page=&limit=            | lista clientes da empresa                                    |
+| GET    | /api/v0/customers/:id                             | detalhe do cliente                                           |
+| PATCH  | /api/v0/customers/:id                             | atualiza cliente                                             |
+| DELETE | /api/v0/customers/:id                             | remove cliente (notas antigas ficam com `customerId = null`) |
+| GET    | /api/v0/alerts                                    | avisos da empresa (certificado, trial, notas paradas)        |
+| GET    | /api/v0/audit-logs?page=&limit=&action=&from=&to= | extrato de ações (auditoria) da empresa                      |
 
 ## Rastreabilidade
 
@@ -102,12 +102,12 @@ Logs são em JSON estruturado via `pino`, com `requestId`/`userId` mesclados em 
 
 Toda empresa nasce com `plan = 'TRIAL'` e `trialEndsAt = createdAt + 30 dias` (`POST /companies`). Com o trial vencido, a API bloqueia com `402` (`details.trialEndsAt`) tudo que **cria ou altera** algo — emitir nota (`POST /invoices`) e criar/editar/excluir cliente (`POST`/`PATCH`/`DELETE /customers`) — mas libera tudo que só consulta ou usa o que já existe:
 
-| Liberado com trial vencido | Bloqueado (`402`) |
-|---|---|
-| `GET/PATCH /companies/me`, `PUT /companies/me/certificate` | `POST /companies` (não afetado — empresa ainda não existe) |
-| `GET /invoices`, `GET /invoices/:id`, `/xml`, `/pdf`, `POST /invoices/:id/cancel` | `POST /invoices` |
-| `GET /customers`, `GET /customers/:id` | `POST/PATCH/DELETE /customers` |
-| `GET /audit-logs`, `GET /alerts`, `GET /health` | — |
+| Liberado com trial vencido                                                        | Bloqueado (`402`)                                          |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `GET/PATCH /companies/me`, `PUT /companies/me/certificate`                        | `POST /companies` (não afetado — empresa ainda não existe) |
+| `GET /invoices`, `GET /invoices/:id`, `/xml`, `/pdf`, `POST /invoices/:id/cancel` | `POST /invoices`                                           |
+| `GET /customers`, `GET /customers/:id`                                            | `POST/PATCH/DELETE /customers`                             |
+| `GET /audit-logs`, `GET /alerts`, `GET /health`                                   | —                                                          |
 
 Cada bloqueio grava `trial.blocked` na auditoria. `GET /api/v0/companies/me` sempre mostra `plan` e `trialEndsAt`.
 
@@ -127,7 +127,7 @@ UPDATE companies SET plan = 'ACTIVE' WHERE cnpj = '...';
 
 ## Versionamento e pipeline
 
-O projeto segue [SemVer](https://semver.org) e o fluxo de branches da empresa: `<tipo>/*` → `dev` → `qas` → `main`, sempre por PR. Enquanto estiver em alfa o *major* fica em `0`. A versão em `package.json` é a fonte da verdade:
+O projeto segue [SemVer](https://semver.org) e o fluxo de branches da empresa: `<tipo>/*` → `dev` → `qas` → `main`, sempre por PR. Enquanto estiver em alfa o _major_ fica em `0`. A versão em `package.json` é a fonte da verdade:
 
 - `docs/collections/*.postman_collection.json` deve ter `info.version` igual (`bun run version:check` valida).
 - O **bump** é feito na `dev`, antes do PR `dev` → `qas`, num commit `chore(release): X.Y.Z`. O job **Bump de versão** do CI recusa PR para `qas`/`main` com versão já lançada ou não maior que a última release.
@@ -139,4 +139,4 @@ O projeto segue [SemVer](https://semver.org) e o fluxo de branches da empresa: `
 
 ## Postman
 
-Importe `docs/collections/matheo-nfse-api.postman_collection.json` e o environment `docs/collections/local.postman_environment.json`. A collection já vem com **OAuth 2.0 (Authorization Code + PKCE)** apontando para o Logto: preencha `logtoClientId`/`logtoClientSecret` no environment (App ID/Secret de uma *Traditional web app* do Logto com redirect URI `https://oauth.pstmn.io/v1/callback`), abra *Authorization* na collection e clique em *Get New Access Token*. O parâmetro `resource` já vai configurado — sem ele o Logto emite token opaco e a API responde 401. O request `POST /invoices` salva o `id` retornado em `invoiceId` para os requests seguintes. Ao criar uma collection nova, use a mesma versão do `package.json` em `info.version`.
+Importe `docs/collections/matheo-nfse-api.postman_collection.json` e o environment `docs/collections/local.postman_environment.json`. A collection já vem com **OAuth 2.0 (Authorization Code + PKCE)** apontando para o Logto: preencha `logtoClientId`/`logtoClientSecret` no environment (App ID/Secret de uma _Traditional web app_ do Logto com redirect URI `https://oauth.pstmn.io/v1/callback`), abra _Authorization_ na collection e clique em _Get New Access Token_. O parâmetro `resource` já vai configurado — sem ele o Logto emite token opaco e a API responde 401. O request `POST /invoices` salva o `id` retornado em `invoiceId` para os requests seguintes. Ao criar uma collection nova, use a mesma versão do `package.json` em `info.version`.

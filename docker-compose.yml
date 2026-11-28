@@ -5,10 +5,10 @@ services:
       POSTGRES_USER: matheo
       POSTGRES_PASSWORD: matheo
       POSTGRES_DB: matheo
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ['127.0.0.1:5432:5432']
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U matheo"]
+      test: ['CMD-SHELL', 'pg_isready -U matheo']
       interval: 5s
       retries: 10
 
@@ -20,7 +20,7 @@ services:
       POSTGRES_DB: logto
     volumes: [logtodata:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
       interval: 5s
       retries: 10
 
@@ -28,8 +28,8 @@ services:
     image: docker.io/svhd/logto:latest
     depends_on:
       logto-db: { condition: service_healthy }
-    entrypoint: ["sh", "-c", "npm run cli db seed -- --swe && npm start"]
-    ports: ["127.0.0.1:3001:3001", "127.0.0.1:3002:3002"]
+    entrypoint: ['sh', '-c', 'npm run cli db seed -- --swe && npm start']
+    ports: ['127.0.0.1:3001:3001', '127.0.0.1:3002:3002']
     environment:
       TRUST_PROXY_HEADER: 1
       DB_URL: postgres://postgres:p0stgr3s@logto-db:5432/logto
@@ -38,7 +38,7 @@ services:
 
   api:
     build: .
-    profiles: ["full"]          # `docker compose --profile full up` — by default run the API with `bun run dev` on the host
+    profiles: ['full'] # `docker compose --profile full up` — by default run the API with `bun run dev` on the host
     depends_on:
       postgres: { condition: service_healthy }
     env_file: .env
@@ -46,7 +46,7 @@ services:
       DATABASE_URL: postgresql://matheo:matheo@postgres:5432/matheo
       LOGTO_ENDPOINT: http://localhost:3001
       LOGTO_JWKS_URL: http://logto:3001/oidc/jwks
-    ports: ["127.0.0.1:3000:3000"]
+    ports: ['127.0.0.1:3000:3000']
 
 volumes:
   pgdata:
