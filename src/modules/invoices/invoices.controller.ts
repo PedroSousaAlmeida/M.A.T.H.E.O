@@ -35,7 +35,7 @@ import { ListInvoicesDto } from './dto/list-invoices.dto'
 import { InvoicesService } from './invoices.service'
 
 @ApiTags('invoices')
-@ApiBearerAuth('logto')
+@ApiBearerAuth('keycloak')
 @ApiCommonErrors()
 @Controller('invoices')
 export class InvoicesController {

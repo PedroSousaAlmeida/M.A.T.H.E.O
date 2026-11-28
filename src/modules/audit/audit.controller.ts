@@ -10,7 +10,7 @@ import { AuditService } from './audit.service'
 import { ListAuditLogsDto } from './dto/list-audit-logs.dto'
 
 @ApiTags('audit')
-@ApiBearerAuth('logto')
+@ApiBearerAuth('keycloak')
 @ApiCommonErrors()
 @Controller('audit-logs')
 export class AuditController {

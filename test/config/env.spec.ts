@@ -3,8 +3,9 @@ import { validateEnv } from '@/config/env'
 
 const valid = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
-  LOGTO_ENDPOINT: 'http://localhost:3001',
-  LOGTO_API_RESOURCE: 'https://api.matheo.local',
+  KEYCLOAK_URL: 'http://localhost:8080',
+  KEYCLOAK_REALM: 'matheo-dev',
+  KEYCLOAK_CLIENT_ID: 'matheo-api',
   CERT_ENCRYPTION_KEY: 'a'.repeat(64),
   NFSE_ENV: 'fake',
 }
@@ -44,19 +45,38 @@ describe('validateEnv', () => {
     )
   })
 
-  it('LOGTO_JWKS_URL is optional', () => {
-    const env = validateEnv(valid)
-    expect(env.LOGTO_JWKS_URL).toBeUndefined()
-  })
-
-  it('LOGTO_JWKS_URL is validated as a URL when present', () => {
+  it('KEYCLOAK_JWKS_URL é opcional e, quando vem, precisa ser URL', () => {
+    expect(validateEnv(valid).KEYCLOAK_JWKS_URL).toBeUndefined()
     const env = validateEnv({
       ...valid,
-      LOGTO_JWKS_URL: 'http://logto:3001/oidc/jwks',
+      KEYCLOAK_JWKS_URL:
+        'http://keycloak:8080/realms/matheo-dev/protocol/openid-connect/certs',
     })
-    expect(env.LOGTO_JWKS_URL).toBe('http://logto:3001/oidc/jwks')
-    expect(() => validateEnv({ ...valid, LOGTO_JWKS_URL: 'not-a-url' })).toThrow(
-      /LOGTO_JWKS_URL/
+    expect(env.KEYCLOAK_JWKS_URL).toBe(
+      'http://keycloak:8080/realms/matheo-dev/protocol/openid-connect/certs'
+    )
+    expect(() =>
+      validateEnv({ ...valid, KEYCLOAK_JWKS_URL: 'not-a-url' })
+    ).toThrow(/KEYCLOAK_JWKS_URL/)
+  })
+
+  it('a app não sobe sem URL, realm e client do Keycloak', () => {
+    for (const key of [
+      'KEYCLOAK_URL',
+      'KEYCLOAK_REALM',
+      'KEYCLOAK_CLIENT_ID',
+    ] as const) {
+      const { [key]: _removed, ...rest } = valid
+      expect(() => validateEnv(rest)).toThrow(new RegExp(key))
+    }
+  })
+
+  it('recusa nome de realm fora do padrão (minúsculas, números e hífen)', () => {
+    expect(() => validateEnv({ ...valid, KEYCLOAK_REALM: 'Matheo Dev' })).toThrow(
+      /KEYCLOAK_REALM/
+    )
+    expect(() => validateEnv({ ...valid, KEYCLOAK_REALM: '../master' })).toThrow(
+      /KEYCLOAK_REALM/
     )
   })
 })

@@ -9,8 +9,9 @@ import { PrismaService } from '@/prisma/prisma.service'
 import { createTestPfx } from './helpers/test-certificate'
 
 const E2E_DB = process.env.E2E_DATABASE_URL
-const LOGTO_ENDPOINT = 'http://localhost:3001'
-const API_RESOURCE = 'https://api.matheo.local'
+const KEYCLOAK_URL = 'http://localhost:8080'
+const KEYCLOAK_REALM = 'matheo-dev'
+const KEYCLOAK_CLIENT_ID = 'matheo-api'
 
 describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
   let app: INestApplication
@@ -21,10 +22,10 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
   const cnpj = '11222333000181'
 
   const tokenFor = (sub: string) =>
-    new SignJWT({})
-      .setProtectedHeader({ alg: 'ES384' })
-      .setIssuer(`${LOGTO_ENDPOINT}/oidc`)
-      .setAudience(API_RESOURCE)
+    new SignJWT({ typ: 'Bearer', realm_access: { roles: ['user'] } })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setIssuer(`${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}`)
+      .setAudience([KEYCLOAK_CLIENT_ID, 'account'])
       .setSubject(sub)
       .setIssuedAt()
       .setExpirationTime('1h')
@@ -32,12 +33,13 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
 
   beforeAll(async () => {
     process.env.DATABASE_URL = E2E_DB
-    process.env.LOGTO_ENDPOINT = LOGTO_ENDPOINT
-    process.env.LOGTO_API_RESOURCE = API_RESOURCE
+    process.env.KEYCLOAK_URL = KEYCLOAK_URL
+    process.env.KEYCLOAK_REALM = KEYCLOAK_REALM
+    process.env.KEYCLOAK_CLIENT_ID = KEYCLOAK_CLIENT_ID
     process.env.CERT_ENCRYPTION_KEY =
       process.env.CERT_ENCRYPTION_KEY ?? 'ab'.repeat(32)
     process.env.NFSE_ENV = 'fake'
-    ;({ privateKey, publicKey } = await generateKeyPair('ES384'))
+    ;({ privateKey, publicKey } = await generateKeyPair('RS256'))
 
     // Imported lazily: loading AppModule evaluates ConfigModule.forRoot({ validate }) immediately,
     // which must only happen after the env above is set (and never when the suite is skipped).
@@ -95,7 +97,7 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
         '/api/v0/audit-logs',
       ])
     )
-    expect(docs.body.components.securitySchemes.logto.scheme).toBe('bearer')
+    expect(docs.body.components.securitySchemes.keycloak.scheme).toBe('bearer')
 
     const preflight = await request(app.getHttpServer())
       .options('/api/v0/invoices')

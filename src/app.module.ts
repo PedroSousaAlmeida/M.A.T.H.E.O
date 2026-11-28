@@ -9,6 +9,7 @@ import { AlertsModule } from './modules/alerts/alerts.module'
 import { AuditModule } from './modules/audit/audit.module'
 import { AuthModule } from './modules/auth/auth.module'
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard'
+import { RolesGuard } from './modules/auth/roles.guard'
 import { CompaniesModule } from './modules/companies/companies.module'
 import { TrialGuard } from './modules/companies/trial.guard'
 import { CustomersModule } from './modules/customers/customers.module'
@@ -34,6 +35,8 @@ import { PrismaModule } from './prisma/prisma.module'
     // throttle first so unauthenticated floods are rate-limited before JWKS work
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    // @Roles(...) por rota: precisa do request.user posto pelo JwtAuthGuard
+    { provide: APP_GUARD, useClass: RolesGuard },
     // trial gate last: needs request.user set by JwtAuthGuard
     { provide: APP_GUARD, useClass: TrialGuard },
   ],

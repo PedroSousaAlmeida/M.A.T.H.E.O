@@ -12,7 +12,7 @@ import { AllowExpiredTrial } from '../companies/allow-expired-trial.decorator'
 import { AlertsService } from './alerts.service'
 
 @ApiTags('alerts')
-@ApiBearerAuth('logto')
+@ApiBearerAuth('keycloak')
 @ApiCommonErrors()
 @Controller('alerts')
 export class AlertsController {

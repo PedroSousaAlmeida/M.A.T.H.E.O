@@ -43,13 +43,19 @@ export function buildOpenApiConfig() {
   return new DocumentBuilder()
     .setTitle('MATHEO NFS-e API')
     .setDescription(
-      'Emissor de NFS-e para MEI. Todas as rotas exigem Bearer token do Logto (audience https://api.matheo.local), exceto /health e esta documentação. ' +
+      'Emissor de NFS-e para MEI. Todas as rotas exigem o access token do Keycloak (Bearer, audience matheo-api), exceto /health e esta documentação. ' +
         'Erros seguem { statusCode, message, details?, requestId }. Ver docs/frontend/api-brief.md para fluxos e estados.'
     )
     .setVersion(pkg.version)
     .addBearerAuth(
-      { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
-      'logto'
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description:
+          'Access token do Keycloak (realm da instância). Em dev: realm matheo-dev, client matheo-frontend (PKCE).',
+      },
+      'keycloak'
     )
     .addTag('health', 'Estado da API')
     .addTag('companies', 'Empresa do usuário e certificado A1')

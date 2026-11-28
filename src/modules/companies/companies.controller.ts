@@ -34,7 +34,7 @@ import { UploadCertificateDto } from './dto/upload-certificate.dto'
 const MAX_PFX_BYTES = 10 * 1024
 
 @ApiTags('companies')
-@ApiBearerAuth('logto')
+@ApiBearerAuth('keycloak')
 @ApiCommonErrors()
 @Controller('companies')
 export class CompaniesController {

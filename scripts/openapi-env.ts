@@ -6,8 +6,9 @@
  */
 const placeholders: Record<string, string> = {
   DATABASE_URL: 'postgresql://openapi:openapi@localhost:5432/openapi',
-  LOGTO_ENDPOINT: 'http://localhost:3001',
-  LOGTO_API_RESOURCE: 'https://api.matheo.local',
+  KEYCLOAK_URL: 'http://localhost:8080',
+  KEYCLOAK_REALM: 'matheo-dev',
+  KEYCLOAK_CLIENT_ID: 'matheo-api',
   CERT_ENCRYPTION_KEY: '00'.repeat(32),
   NFSE_ENV: 'fake',
   NODE_ENV: 'test',

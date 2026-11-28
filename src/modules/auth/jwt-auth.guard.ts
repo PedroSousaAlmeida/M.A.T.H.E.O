@@ -12,7 +12,9 @@ import { Reflector } from '@nestjs/core'
 import { errors as joseErrors, jwtVerify, type JWTVerifyGetKey } from 'jose'
 import { RequestContext } from '../../common/request-context'
 import type { Env } from '../../config/env'
+import type { AuthUser } from './auth-user'
 import { JWKS } from './jwks.provider'
+import { keycloakIssuer, realmRoles } from './keycloak'
 import { IS_PUBLIC_KEY } from './public.decorator'
 
 @Injectable()
@@ -26,8 +28,8 @@ export class JwtAuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     @Inject(JWKS) private readonly jwks: JWTVerifyGetKey
   ) {
-    this.issuer = `${config.get('LOGTO_ENDPOINT', { infer: true })}/oidc`
-    this.audience = config.get('LOGTO_API_RESOURCE', { infer: true })
+    this.issuer = keycloakIssuer(config)
+    this.audience = config.get('KEYCLOAK_CLIENT_ID', { infer: true })
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -50,13 +52,15 @@ export class JwtAuthGuard implements CanActivate {
         {
           issuer: this.issuer,
           audience: this.audience,
-          algorithms: ['ES384', 'RS256'],
+          algorithms: ['RS256', 'ES256'],
         }
       )
-      if (!payload.sub) {
+      // Só access token: o Keycloak marca ID token como 'ID' e refresh como 'Refresh'.
+      if (!payload.sub || payload.typ !== 'Bearer') {
         throw new UnauthorizedException('Invalid token')
       }
-      request.user = { id: payload.sub }
+      const user: AuthUser = { id: payload.sub, roles: realmRoles(payload) }
+      request.user = user
       RequestContext.set({ userId: payload.sub })
       return true
     } catch (error) {
