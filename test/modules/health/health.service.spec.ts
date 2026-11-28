@@ -4,11 +4,12 @@ import { Test } from '@nestjs/testing';
 import { API_VERSION, HealthService, deriveStage } from '@/modules/health/health.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { createPrismaMock } from '../../helpers/prisma-mock';
+import type { Env } from '@/config/env';
 
 const pkg = JSON.parse(await Bun.file('package.json').text()) as { name: string; version: string };
 
 function configWith(values: Record<string, unknown>) {
-  return { get: (key: string) => values[key] } as unknown as ConfigService<any, true>;
+  return { get: (key: string) => values[key] } as unknown as ConfigService<Env, true>;
 }
 
 describe('deriveStage', () => {

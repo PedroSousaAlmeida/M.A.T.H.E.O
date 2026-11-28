@@ -1845,7 +1845,7 @@
   "info": {
     "title": "MATHEO NFS-e API",
     "description": "Emissor de NFS-e para MEI. Todas as rotas exigem Bearer token do Logto (audience https://api.matheo.local), exceto /health e esta documentação. Erros seguem { statusCode, message, details?, requestId }. Ver docs/frontend/api-brief.md para fluxos e estados.",
-    "version": "0.4.0",
+    "version": "0.4.1",
     "contact": {}
   },
   "tags": [

@@ -11,15 +11,18 @@ const active = { id: 'c1', plan: 'TRIAL', trialEndsAt: new Date(Date.now() + 864
 const expired = { id: 'c1', plan: 'TRIAL', trialEndsAt: new Date(Date.now() - 1000) };
 const paid = { id: 'c1', plan: 'ACTIVE', trialEndsAt: new Date(0) };
 
+type TrialFields = { plan: string; trialEndsAt: Date };
+type FakeRequest = { user?: { id: string }; method: string; originalUrl: string; company?: unknown };
+
 function ctx(user: { id: string } | undefined, meta: Record<string, boolean> = {}) {
-  const request: any = { user, method: 'POST', originalUrl: '/api/v0/invoices?x=1' };
+  const request: FakeRequest = { user, method: 'POST', originalUrl: '/api/v0/invoices?x=1' };
   const context = { switchToHttp: () => ({ getRequest: () => request }), getHandler: () => 'h', getClass: () => 'c' } as unknown as ExecutionContext;
   const reflector = { getAllAndOverride: (key: string) => meta[key] } as unknown as Reflector;
   return { context, request, reflector };
 }
 
 describe('TrialGuard', () => {
-  let companies: { findByUserId: ReturnType<typeof mock>; isTrialExpired: (c: any) => boolean };
+  let companies: { findByUserId: ReturnType<typeof mock>; isTrialExpired: (c: TrialFields) => boolean };
   let audit: { record: ReturnType<typeof mock> };
 
   beforeEach(() => {

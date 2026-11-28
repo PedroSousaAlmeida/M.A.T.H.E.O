@@ -107,7 +107,7 @@ describe('CompaniesService', () => {
     it('validates, encrypts and stores the pfx with its expiry', async () => {
       const { pfx, password } = createTestPfx();
       prisma.company.findUnique.mockResolvedValue(baseCompany);
-      prisma.company.update.mockImplementation(async ({ data }: any) => ({ ...baseCompany, ...data }));
+      prisma.company.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ ...baseCompany, ...data }));
       const result = await service.setCertificate(userId, pfx, password);
       expect(vault.encrypt).toHaveBeenCalledTimes(1);
       expect(vault.encryptString).toHaveBeenCalledWith(password);
@@ -155,7 +155,7 @@ describe('CompaniesService', () => {
   describe('trial', () => {
     it('create starts a 30-day TRIAL', async () => {
       prisma.company.findUnique.mockResolvedValue(null);
-      prisma.company.create.mockImplementation(async ({ data }: any) => ({ ...baseCompany, ...data }));
+      prisma.company.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ ...baseCompany, ...data }));
       const before = Date.now();
       const result = await service.create(userId, createDto);
       const data = prisma.company.create.mock.calls[0][0].data;
@@ -195,7 +195,7 @@ describe('CompaniesService', () => {
     it('records certificate.uploaded with expiry and CN only', async () => {
       const { pfx, password } = createTestPfx();
       prisma.company.findUnique.mockResolvedValue(baseCompany);
-      prisma.company.update.mockImplementation(async ({ data }: any) => ({ ...baseCompany, ...data }));
+      prisma.company.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ ...baseCompany, ...data }));
       await service.setCertificate(userId, pfx, password);
       const call = audit.record.mock.calls[0][0];
       expect(call).toMatchObject({ action: 'certificate.uploaded', companyId: 'c1', statusCode: 200 });

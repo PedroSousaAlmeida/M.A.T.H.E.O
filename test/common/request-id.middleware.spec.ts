@@ -2,15 +2,17 @@ import { describe, expect, it, mock } from 'bun:test';
 import { EventEmitter } from 'node:events';
 import { RequestContext } from '@/common/request-context';
 import { RequestIdMiddleware } from '@/common/request-id.middleware';
+import type { Request, Response } from 'express';
+import { PinoLoggerService } from '@/common/logger/pino-logger.service';
 
-function run(headers: Record<string, string>, url = '/x', ip = '10.0.0.1') {
-  const req: any = { headers, method: 'GET', url, originalUrl: url, ip };
+function run(headers: Record<string, string | string[]>, url = '/x', ip = '10.0.0.1') {
+  const req = { headers, method: 'GET', url, originalUrl: url, ip } as unknown as Request & { id?: string };
   const setHeader = mock();
-  const res: any = Object.assign(new EventEmitter(), { setHeader, statusCode: 200 });
+  const res = Object.assign(new EventEmitter(), { setHeader, statusCode: 200 });
   const logger = { access: mock() };
   let inside: string | undefined;
   let store: ReturnType<typeof RequestContext.get>;
-  new RequestIdMiddleware(logger as any).use(req, res, () => {
+  new RequestIdMiddleware(logger as unknown as PinoLoggerService).use(req, res as unknown as Response, () => {
     inside = RequestContext.get()?.requestId;
     store = RequestContext.get();
   });
@@ -62,7 +64,7 @@ describe('RequestIdMiddleware', () => {
   });
 
   it('normalizes an array user-agent header to its first element', () => {
-    const { store } = run({ 'user-agent': ['curl/8.0', 'other'] as any }, '/x');
+    const { store } = run({ 'user-agent': ['curl/8.0', 'other'] }, '/x');
     expect(store?.userAgent).toBe('curl/8.0');
   });
 });

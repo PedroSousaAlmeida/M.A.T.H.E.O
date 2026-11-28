@@ -58,7 +58,7 @@ describe('buildDpsXml', () => {
   });
 
   it('throws for a 16-digit numero (must be at most 15)', () => {
-    expect(() => buildDpsXml({ ...dps, numero: 9999999999999999 })).toThrow('must have at most 15 digits');
+    expect(() => buildDpsXml({ ...dps, numero: 10 ** 15 })).toThrow('must have at most 15 digits');
   });
 
   it('throws for valor without two decimal places', () => {
