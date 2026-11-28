@@ -5,6 +5,7 @@ import { Reflector } from '@nestjs/core';
 import { SignJWT, generateKeyPair, type CryptoKey, type JWTVerifyGetKey } from 'jose';
 import { JwtAuthGuard } from '@/modules/auth/jwt-auth.guard';
 import { IS_PUBLIC_KEY } from '@/modules/auth/public.decorator';
+import type { Env } from '@/config/env';
 
 const ISSUER = 'http://localhost:3001/oidc';
 const AUDIENCE = 'https://api.matheo.local';
@@ -13,8 +14,10 @@ let privateKey: CryptoKey;
 let publicKey: CryptoKey;
 let otherPrivateKey: CryptoKey;
 
-function contextFor(authorization?: string): { ctx: ExecutionContext; request: any } {
-  const request: any = { headers: authorization ? { authorization } : {} };
+type FakeRequest = { headers: { authorization?: string }; user?: { id: string } };
+
+function contextFor(authorization?: string): { ctx: ExecutionContext; request: FakeRequest } {
+  const request: FakeRequest = { headers: authorization ? { authorization } : {} };
   const ctx = {
     switchToHttp: () => ({ getRequest: () => request }),
     getHandler: () => 'handler',
@@ -26,7 +29,7 @@ function contextFor(authorization?: string): { ctx: ExecutionContext; request: a
 function buildGuard(isPublic = false, jwks: JWTVerifyGetKey = async () => publicKey) {
   const config = {
     get: (key: string) => (key === 'LOGTO_ENDPOINT' ? 'http://localhost:3001' : AUDIENCE),
-  } as unknown as ConfigService<any, true>;
+  } as unknown as ConfigService<Env, true>;
   const reflector = { getAllAndOverride: (key: string) => (key === IS_PUBLIC_KEY ? isPublic : undefined) } as unknown as Reflector;
   return new JwtAuthGuard(config, reflector, jwks);
 }

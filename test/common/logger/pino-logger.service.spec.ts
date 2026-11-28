@@ -3,8 +3,10 @@ import { Writable } from 'node:stream';
 import { PinoLoggerService } from '@/common/logger/pino-logger.service';
 import { RequestContext } from '@/common/request-context';
 
+type LogLine = Record<string, unknown>;
+
 function capture() {
-  const lines: any[] = [];
+  const lines: LogLine[] = [];
   const stream = new Writable({
     write(chunk, _enc, cb) {
       lines.push(JSON.parse(chunk.toString()));
@@ -35,7 +37,7 @@ describe('PinoLoggerService', () => {
   });
 
   it('respects the level', () => {
-    const lines: any[] = [];
+    const lines: LogLine[] = [];
     const stream = new Writable({ write(c, _e, cb) { lines.push(JSON.parse(c.toString())); cb(); } });
     const logger = new PinoLoggerService({ level: 'warn', pretty: false }, stream);
     logger.log('ignored');
@@ -60,7 +62,7 @@ describe('PinoLoggerService', () => {
   });
 
   it('logs the access line at debug when asked to', () => {
-    const lines: any[] = [];
+    const lines: LogLine[] = [];
     const stream = new Writable({ write(c, _e, cb) { lines.push(JSON.parse(c.toString())); cb(); } });
     const logger = new PinoLoggerService({ level: 'debug', pretty: false }, stream);
     logger.access({ method: 'GET', path: '/api/v0/health', statusCode: 200, durationMs: 1 }, 'debug');

@@ -144,9 +144,9 @@ describe('InvoicesService', () => {
 
     it('emits by customerId, copying the customer data and storing customerId', async () => {
       customers.findEntity.mockResolvedValue({ id: 'cu1', companyId: 'c1', documento: '98765432000100', nome: 'Empresa Cliente', email: 'e@x.com' });
-      prisma.invoice.create.mockImplementation(async ({ data }: any) => ({ ...pendingRow, ...data }));
+      prisma.invoice.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ ...pendingRow, ...data }));
       gateway.emit.mockResolvedValue(emitResult);
-      prisma.invoice.update.mockImplementation(async ({ data }: any) => ({ ...pendingRow, ...data }));
+      prisma.invoice.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ ...pendingRow, ...data }));
 
       await service.emit(userId, { customerId: 'cu1', descricao: 'Serviço', valor: 10, codigoTributacao: '01.01.01' });
 
@@ -295,7 +295,7 @@ describe('InvoicesService', () => {
     it('sends the cancel event and marks the invoice CANCELLED', async () => {
       prisma.invoice.findFirst.mockResolvedValue(issuedRow);
       gateway.cancel.mockResolvedValue(undefined);
-      prisma.invoice.update.mockImplementation(async ({ data }: any) => ({ ...issuedRow, ...data }));
+      prisma.invoice.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ ...issuedRow, ...data }));
 
       const result = await service.cancel(userId, 'i1', 'Erro de digitação');
 
@@ -331,7 +331,7 @@ describe('InvoicesService', () => {
       prisma.invoice.findFirst.mockResolvedValue(issuedRow);
       gateway.cancel.mockResolvedValue(undefined);
       prisma.invoice.update.mockRejectedValueOnce(new Error('connection reset'));
-      prisma.invoice.update.mockImplementationOnce(async ({ data }: any) => ({ ...issuedRow, ...data }));
+      prisma.invoice.update.mockImplementationOnce(async ({ data }: { data: Record<string, unknown> }) => ({ ...issuedRow, ...data }));
 
       const result = await service.cancel(userId, 'i1', 'x');
 
@@ -441,7 +441,7 @@ describe('InvoicesService', () => {
       const issuedRow = { ...pendingRow, status: 'ISSUED', chaveAcesso: '1'.repeat(50), numeroNfse: '4', xmlNfse: '<NFSe/>' };
       prisma.invoice.findFirst.mockResolvedValue(issuedRow);
       gateway.cancel.mockResolvedValue(undefined);
-      prisma.invoice.update.mockImplementation(async ({ data }: any) => ({ ...issuedRow, ...data }));
+      prisma.invoice.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ ...issuedRow, ...data }));
 
       await service.cancel(userId, 'i1', 'Erro de digitação');
 

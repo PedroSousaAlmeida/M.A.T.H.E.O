@@ -13,6 +13,10 @@
     "prisma:migrate": "bunx --bun prisma migrate dev",
     "postinstall": "bunx --bun prisma generate || true",
     "typecheck": "bunx tsc --noEmit",
+    "lint": "oxlint src/ test/ scripts/",
+    "lint:fix": "oxlint --fix src/ test/ scripts/",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "version:check": "bun run scripts/version-check.ts",
     "openapi:export": "bun run scripts/export-openapi.ts"
   },

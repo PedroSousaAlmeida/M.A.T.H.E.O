@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import { ConfigService } from '@nestjs/config';
 import { CertificateVault } from '@/modules/nfse/crypto/certificate-vault';
+import type { Env } from '@/config/env';
 
 const KEY_A = '11'.repeat(32);
 const KEY_B = '22'.repeat(32);
 
 function vaultWithKey(key: string) {
-  const config = { get: () => key } as unknown as ConfigService<any, true>;
+  const config = { get: () => key } as unknown as ConfigService<Env, true>;
   return new CertificateVault(config);
 }
 
