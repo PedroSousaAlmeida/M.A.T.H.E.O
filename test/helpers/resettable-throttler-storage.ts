@@ -1,3 +1,4 @@
+import type { OnApplicationShutdown } from '@nestjs/common'
 import { ThrottlerStorageService, type ThrottlerStorage } from '@nestjs/throttler'
 
 /**
@@ -5,7 +6,9 @@ import { ThrottlerStorageService, type ThrottlerStorage } from '@nestjs/throttle
  * mesmo IP: sem o reset, a ordem deles decide quem leva 429. Por dentro é o
  * mesmo storage em memória do Nest, recriado a cada reset().
  */
-export class ResettableThrottlerStorage implements ThrottlerStorage {
+export class ResettableThrottlerStorage
+  implements ThrottlerStorage, OnApplicationShutdown
+{
   private inner = new ThrottlerStorageService()
 
   increment(...args: Parameters<ThrottlerStorage['increment']>) {
@@ -15,5 +18,10 @@ export class ResettableThrottlerStorage implements ThrottlerStorage {
   reset() {
     this.inner.onApplicationShutdown()
     this.inner = new ThrottlerStorageService()
+  }
+
+  /** app.close() para o timer de limpeza do storage atual. */
+  onApplicationShutdown() {
+    this.inner.onApplicationShutdown()
   }
 }

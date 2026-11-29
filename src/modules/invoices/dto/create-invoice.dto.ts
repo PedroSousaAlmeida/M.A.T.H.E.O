@@ -90,7 +90,7 @@ export class CreateInvoiceDto {
   })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' && /^\d{9}$/.test(value.trim()) ?
+    typeof value === 'string' ?
       value.trim().replace(/^(\d)(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3.$4')
     : value
   )

@@ -40,11 +40,22 @@ const digits = (text: string) => text.replace(/\D/g, '')
 /** Só dígitos, pontos e espaços: a pessoa está digitando um código. */
 const isCodeQuery = (search: string) => /^[\d.\s]+$/.test(search)
 
-function matcher(search: string | undefined) {
+/**
+ * Código de serviço digitado com pontos: completa o zero à esquerda de cada
+ * parte já fechada (1.01 → 0101). A última parte pode estar no meio da digitação.
+ */
+const serviceCodePrefix = (query: string) => {
+  const parts = query.replace(/\s/g, '').split('.')
+  if (parts.length === 1) return digits(query)
+  const last = parts.pop() ?? ''
+  return parts.map((part) => part.padStart(2, '0')).join('') + last
+}
+
+function matcher(search: string | undefined, codePrefix = digits) {
   const query = search?.trim() ?? ''
   if (!query) return () => true
   if (isCodeQuery(query)) {
-    const prefix = digits(query)
+    const prefix = codePrefix(query)
     return (code: string) => code.startsWith(prefix)
   }
   const words = normalize(query).split(/\s+/)
@@ -69,7 +80,7 @@ export class TaxCodesService {
   }
 
   searchServices(search?: string, limit = DEFAULT_LIMIT): ServiceView[] {
-    const matches = matcher(search)
+    const matches = matcher(search, serviceCodePrefix)
     return this.tables.services
       .filter((s) => matches(s.code, `${s.description} ${s.group ?? ''}`))
       .slice(0, limit)

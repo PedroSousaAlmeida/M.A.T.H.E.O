@@ -22,6 +22,8 @@ export type Row = (string | null)[]
 
 export const OUTPUT_PATH = 'src/modules/tax-codes/data/tax-tables.json'
 
+/** XFD, a última coluna do Excel. */
+const MAX_COLUMN_INDEX = 16_383
 const SHEET_SERVICES = 'LISTA.SERV.NAC.'
 const SHEET_NBS = 'LISTA.NBS_v2.0'
 const SHEET_CORRELATION = 'tabela geral'
@@ -35,8 +37,10 @@ function elements(parent: Element, name: string): Element[] {
   return Array.from(parent.getElementsByTagName(name))
 }
 
+/** Texto da célula: os <t> fora do <rPh>, que guarda só a leitura fonética. */
 function textOf(parent: Element): string {
   return elements(parent, 't')
+    .filter((t) => (t.parentNode as Element | null)?.localName !== 'rPh')
     .map((t) => t.textContent ?? '')
     .join('')
 }
@@ -58,7 +62,11 @@ export function parseSheetXml(xml: string, shared: string[]): Row[] {
   return elements(doc.documentElement as Element, 'row').map((row) => {
     const out: Row = []
     for (const cell of elements(row, 'c')) {
-      const index = columnIndex(cell.getAttribute('r') ?? 'A')
+      // O r é opcional no OOXML: sem ele, a célula vem logo depois da anterior.
+      const ref = cell.getAttribute('r')
+      const index = ref ? columnIndex(ref) : out.length
+      // Planilha adulterada (r="ZZZZZZZ1") não pode encher a memória com colunas vazias.
+      if (index > MAX_COLUMN_INDEX) throw new Error(`cell ${ref} is beyond XFD`)
       const type = cell.getAttribute('t')
       const raw = elements(cell, 'v')[0]?.textContent ?? null
       const value =
@@ -78,7 +86,7 @@ export function parseServices(rows: Row[]): ServiceEntry[] {
   const groups = new Map<string, string>()
   for (const [code, item, subitem, , description] of rows.slice(1)) {
     if (!code && item && subitem === '0') groups.set(item, clean(description))
-    if (!code) continue
+    if (!code || !clean(description)) continue
     services.push({
       code: digits(code).padStart(6, '0'),
       description: clean(description),
@@ -91,7 +99,10 @@ export function parseServices(rows: Row[]): ServiceEntry[] {
 export function parseNbs(rows: Row[]): NbsEntry[] {
   return rows
     .slice(1)
-    .filter(([code]) => digits(code).length === 9)
+    .filter(
+      ([code, description]) =>
+        digits(code).length === 9 && clean(description) !== ''
+    )
     .map(([code, description]) => ({
       code: digits(code),
       description: clean(description),

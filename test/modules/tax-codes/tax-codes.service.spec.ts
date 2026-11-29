@@ -76,6 +76,19 @@ describe('TaxCodesService.searchServices', () => {
     ).toEqual(['17.01.01'])
   })
 
+  it('com pontos, completa o zero à esquerda de cada parte (1.01 acha 01.01.01)', () => {
+    expect(
+      service()
+        .searchServices('1.01')
+        .map((s) => s.codigo)
+    ).toEqual(['01.01.01'])
+    expect(
+      service()
+        .searchServices('1.')
+        .map((s) => s.codigo)
+    ).toEqual(['01.01.01', '01.02.01'])
+  })
+
   it('sem busca devolve a lista do começo, respeitando o limite', () => {
     expect(
       service()

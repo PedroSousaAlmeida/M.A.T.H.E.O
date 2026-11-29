@@ -94,6 +94,7 @@ export function buildDpsXml(dps: DpsData): { id: string; xml: string } {
     dps.serie.padStart(5, '0') +
     String(dps.numero).padStart(15, '0')
 
+  const nbsBeforeDescription = dps.ambiente !== 'producao'
   const dhEmi = formatDateTimeBr(dps.dataEmissao)
   const tomadorTag = CPF_FORMAT.test(dps.tomador.documento) ? 'CPF' : 'CNPJ'
 
@@ -122,11 +123,13 @@ export function buildDpsXml(dps: DpsData): { id: string; xml: string } {
     `<locPrest><cLocPrestacao>${escapeXml(dps.prestador.codigoMunicipio)}</cLocPrestacao></locPrest>` +
     '<cServ>' +
     tag('cTribNac', cTribNac) +
-    // Ordem do XSD da produção restrita (24/11/2026): cTribNac, cTribMun, cNBS,
-    // cIntContrib, xDescServ. Na produção (v1.01) o cNBS vem depois do xDescServ:
-    // conferir quando o esquema novo for publicado em produção.
-    tag('cNBS', cNBS) +
+    // A posição do cNBS muda entre os XSDs. Produção restrita (24/11/2026):
+    // cTribNac, cTribMun, cNBS, cIntContrib, xDescServ. Produção (v1.01):
+    // cTribNac, cTribMun, xDescServ, cNBS. Quando o esquema novo chegar à
+    // produção, as duas passam a usar a ordem da restrita.
+    (nbsBeforeDescription ? tag('cNBS', cNBS) : '') +
     tag('xDescServ', dps.servico.descricao) +
+    (nbsBeforeDescription ? '' : tag('cNBS', cNBS)) +
     '</cServ>' +
     '</serv>' +
     '<valores>' +

@@ -193,6 +193,18 @@ describe('InvoicesService', () => {
       expect(prisma.invoice.create).not.toHaveBeenCalled()
     })
 
+    it('sem certificado, o erro de certificado vem antes do código inválido', async () => {
+      const missing = new UnprocessableEntityException({
+        message: 'Company has no certificate',
+        details: { code: 'CERTIFICATE_MISSING' },
+      })
+      companies.getCompanyWithCertificate.mockRejectedValue(missing)
+
+      await expect(
+        service.emit(userId, { ...dto, codigoTributacao: '01.01.99' })
+      ).rejects.toBe(missing)
+    })
+
     it('recusa NBS fora da tabela oficial sem criar a nota', async () => {
       const error = await service
         .emit(userId, { ...dto, codigoNbs: '1.9999.99.99' })

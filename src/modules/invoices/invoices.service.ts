@@ -83,9 +83,10 @@ export class InvoicesService {
   }
 
   async emit(userId: string, dto: CreateInvoiceDto): Promise<InvoiceResponse> {
-    this.taxCodes.assertValid(dto.codigoTributacao, dto.codigoNbs)
+    // Sem empresa ou certificado, esse erro vem primeiro: é o que o front trata no onboarding.
     const { company, certificate } =
       await this.companies.getCompanyWithCertificate(userId)
+    this.taxCodes.assertValid(dto.codigoTributacao, dto.codigoNbs)
     const tomador = await this.resolveTomador(userId, company.id, dto)
     const valor = dto.valor.toFixed(2)
 

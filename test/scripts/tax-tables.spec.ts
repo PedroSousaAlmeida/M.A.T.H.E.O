@@ -3,6 +3,7 @@ import {
   parseCorrelation,
   parseNbs,
   parseServices,
+  parseSharedStrings,
   parseSheetXml,
 } from '../../scripts/tax-tables'
 
@@ -21,6 +22,29 @@ describe('parseSheetXml', () => {
       ['10201', null, 'Programação.'],
       [null, 'solto'],
     ])
+  })
+})
+
+describe('parseSharedStrings', () => {
+  it('junta os trechos formatados e ignora o texto fonético (rPh)', () => {
+    const xml =
+      '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<si><t>Simples</t></si>' +
+      '<si><r><t>Servi</t></r><r><t>ço</t></r><rPh sb="0" eb="1"><t>セ</t></rPh></si>' +
+      '</sst>'
+
+    expect(parseSharedStrings(xml)).toEqual(['Simples', 'Serviço'])
+  })
+})
+
+describe('parseSheetXml sem referência de célula', () => {
+  it('põe a célula sem r na coluna seguinte à anterior', () => {
+    const xml =
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+      '<row><c><v>1</v></c><c><v>2</v></c><c r="D1"><v>4</v></c><c><v>5</v></c></row>' +
+      '</sheetData></worksheet>'
+
+    expect(parseSheetXml(xml, [])).toEqual([['1', '2', null, '4', '5']])
   })
 })
 
@@ -64,6 +88,34 @@ describe('parseNbs', () => {
     expect(parseNbs(rows)).toEqual([
       { code: '101011100', description: 'Edificações de um e dois pavimentos' },
     ])
+  })
+})
+
+describe('linhas sem descrição', () => {
+  it('descarta NBS e serviço sem descrição (a NBS 9.9999.99.99 vem vazia)', () => {
+    expect(
+      parseNbs([
+        ['CÓDIGO NBS', 'DESCRIÇÃO'],
+        ['9.9999.99.99', null],
+      ])
+    ).toEqual([])
+    expect(
+      parseServices([
+        ['CÓDIGO', 'ITEM', 'SUBITEM', 'DESDOBRO', 'DESCRIÇÃO'],
+        ['990101', '99', '1', '1', '  '],
+      ])
+    ).toEqual([])
+  })
+})
+
+describe('parseSheetXml com coluna fora do limite', () => {
+  it('recusa referência além da última coluna do Excel (XFD)', () => {
+    const xml =
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+      '<row r="1"><c r="ZZZZZZZ1"><v>1</v></c></row>' +
+      '</sheetData></worksheet>'
+
+    expect(() => parseSheetXml(xml, [])).toThrow('cell ZZZZZZZ1 is beyond XFD')
   })
 })
 
