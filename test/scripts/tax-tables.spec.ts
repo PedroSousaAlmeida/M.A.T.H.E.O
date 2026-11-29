@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'bun:test'
+import { afterAll, describe, expect, it, spyOn } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
+  buildTaxTables,
   parseCorrelation,
   parseNbs,
   parseServices,
   parseSharedStrings,
   parseSheetXml,
+  readWorkbook,
+  type Row,
 } from '../../scripts/tax-tables'
 
 describe('parseSheetXml', () => {
@@ -146,5 +152,114 @@ describe('parseCorrelation', () => {
     ]
 
     expect(parseCorrelation(rows)).toEqual({ '0101': ['115021000'] })
+  })
+})
+
+const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+
+/** Monta um .xlsx mínimo de verdade (zip de XMLs), com textos inline nas células. */
+function writeXlsx(dir: string, name: string, sheets: Record<string, Row[]>) {
+  const root = join(dir, `${name}-parts`)
+  mkdirSync(join(root, 'xl/_rels'), { recursive: true })
+  mkdirSync(join(root, 'xl/worksheets'), { recursive: true })
+  const names = Object.keys(sheets)
+  writeFileSync(
+    join(root, 'xl/workbook.xml'),
+    `<workbook xmlns="${NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>` +
+      names
+        .map(
+          (n, i) => `<sheet name="${n}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`
+        )
+        .join('') +
+      '</sheets></workbook>'
+  )
+  writeFileSync(
+    join(root, 'xl/_rels/workbook.xml.rels'),
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      names
+        .map(
+          (_, i) =>
+            `<Relationship Id="rId${i + 1}" Target="worksheets/sheet${i + 1}.xml"/>`
+        )
+        .join('') +
+      '</Relationships>'
+  )
+  writeFileSync(join(root, 'xl/sharedStrings.xml'), `<sst xmlns="${NS}"/>`)
+  names.forEach((n, i) => {
+    const rows = sheets[n]
+      .map(
+        (row) =>
+          '<row>' +
+          row
+            .map((v) =>
+              v === null ? '<c/>' : `<c t="inlineStr"><is><t>${v}</t></is></c>`
+            )
+            .join('') +
+          '</row>'
+      )
+      .join('')
+    writeFileSync(
+      join(root, `xl/worksheets/sheet${i + 1}.xml`),
+      `<worksheet xmlns="${NS}"><sheetData>${rows}</sheetData></worksheet>`
+    )
+  })
+  const file = join(dir, `${name}.xlsx`)
+  const zip = Bun.spawnSync(['zip', '-qr', file, 'xl'], { cwd: root })
+  if (zip.exitCode !== 0) throw new Error(zip.stderr.toString())
+  return file
+}
+
+describe('buildTaxTables com planilhas .xlsx', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tax-tables-'))
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  const anexoB = writeXlsx(dir, 'anexo-b', {
+    'LISTA.SERV.NAC.': [
+      ['CÓDIGO', 'ITEM', 'SUBITEM', 'DESDOBRO', 'DESCRIÇÃO'],
+      [null, '1', '0', '0', 'Serviços de Informática.'],
+      ['10101', '1', '1', '1', 'Análise de sistemas.'],
+    ],
+    'LISTA.NBS_v2.0': [
+      ['CÓDIGO NBS', 'DESCRIÇÃO'],
+      ['1.1502.10.00', 'Aplicativos'],
+    ],
+  })
+  const anexoViii = writeXlsx(dir, 'anexo-viii', {
+    'tabela geral': [
+      ['Item LC 116', 'Descrição Item', 'NBS'],
+      ['01.01', 'Análise', '1.1502.10.00'],
+      [null, null, '1.9999.99.99'],
+    ],
+  })
+
+  it('lê as abas pelo nome e só sugere NBS que existe no Anexo B', () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => {})
+
+    expect(buildTaxTables(anexoB, anexoViii)).toEqual({
+      sources: ['anexo-b.xlsx', 'anexo-viii.xlsx'],
+      services: [
+        {
+          code: '010101',
+          description: 'Análise de sistemas.',
+          group: 'Serviços de Informática.',
+        },
+      ],
+      nbs: [{ code: '115021000', description: 'Aplicativos' }],
+      correlation: { '0101': ['115021000'] },
+    })
+    expect(warn.mock.calls[0][0]).toContain('199999999')
+    warn.mockRestore()
+  })
+
+  it('avisa qual aba falta quando a planilha não é a esperada', () => {
+    expect(() => buildTaxTables(anexoViii, anexoB)).toThrow(
+      'sheet "LISTA.SERV.NAC." not found'
+    )
+  })
+
+  it('avisa quando o arquivo não é um .xlsx', () => {
+    const notXlsx = join(dir, 'nada.xlsx')
+    writeFileSync(notXlsx, 'não é zip')
+    expect(() => readWorkbook(notXlsx)).toThrow('xl/workbook.xml not found')
   })
 })
