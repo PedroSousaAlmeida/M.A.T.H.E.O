@@ -593,6 +593,12 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
       codigoTributacao: '01.01.01',
     })
     expect(noCert.status).toBe(422)
+    // Código estável: o front distingue certificado de rejeição do fisco.
+    expect(noCert.body).toMatchObject({
+      message: 'Company has no certificate',
+      details: { code: 'CERTIFICATE_MISSING' },
+    })
+    expect(noCert.body.details.reason).toBeUndefined()
 
     const { pfx, password } = createTestPfx()
     const uploaded = await request(server)
