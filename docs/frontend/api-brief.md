@@ -40,7 +40,7 @@ Um MEI (microempreendedor) cadastra sua empresa e o certificado digital uma vez,
 ## 3. Convenções da API
 
 - JSON em UTF-8; datas em ISO 8601 (`2026-09-12T18:59:43.134Z`); dinheiro como **string decimal com 2 casas** na resposta (`"150.00"`) e **número** na requisição (`150` ou `150.5`).
-- Documentos (CPF/CNPJ) e telefone: **só dígitos** (`"12345678909"`, `"11222333000181"`, `"11999999999"`). CPF/CNPJ passam por validação de **dígito verificador** (não é só formato/tamanho) — um documento com dígitos verificadores inválidos ou todos os dígitos iguais (`"00000000000"`) é rejeitado com `400`.
+- Documentos e telefone vão **sem máscara**. CPF e telefone: só dígitos (`"12345678909"`, `"11999999999"`). CNPJ: numérico (`"11222333000181"`) ou **alfanumérico** desde a v0.8.0 (`"12ABC34501DE35"`: 12 caracteres `A-Z0-9` + 2 dígitos verificadores, DV por ASCII − 48). A API aceita minúsculas e **devolve sempre em maiúsculas**. CPF/CNPJ passam por validação de **dígito verificador** (não é só formato/tamanho) — DV inválido ou o mesmo caractere repetido (`"00000000000"`) é rejeitado com `400`. A busca pelo início do documento em `/customers` e `/invoices` não diferencia maiúsculas. Na tela, mascare como `XX.XXX.XXX/XXXX-DD` com letras maiúsculas.
 - Toda resposta (sucesso ou erro) traz o header **`x-request-id`** (usa o que o client mandar, se for um valor válido; senão a API gera um). Guarde-o nos logs do front e mostre-o em telas de erro/suporte — é o identificador para cruzar com os logs do backend.
 - Erros sempre no formato, agora com `requestId` (= o mesmo valor do header `x-request-id` da resposta):
 
@@ -78,7 +78,7 @@ Paginação: `?page=1&limit=20` → `{ "data": [...], "page": 1, "limit": 20, "t
 
 ```json
 {
-  "cnpj": "11222333000181", // obrigatório, 14 dígitos
+  "cnpj": "11222333000181", // obrigatório, 14 caracteres (numérico ou alfanumérico), sem máscara
   "razaoSocial": "Minha MEI LTDA", // 2–150
   "inscricaoMunicipal": "123456", // opcional
   "codigoMunicipio": "3550308", // obrigatório, código IBGE de 7 dígitos (São Paulo = 3550308)
@@ -185,7 +185,7 @@ O tomador (cliente) é identificado de uma destas duas formas — **exatamente u
   "descricao": "Consultoria em TI",
   "valor": "150.00",
   "codigoTributacao": "01.01.01",
-  "chaveAcesso": "35503082...50 dígitos",
+  "chaveAcesso": "35503082...50 caracteres (0-9/A-Z)",
   "numeroNfse": "7",
   "rejectionReason": null,
   "cancelledAt": null,
@@ -266,7 +266,7 @@ Cada item: `{ id, occurredAt, action, entityType, entityId, outcome: "SUCCESS" |
 
 A API consulta a BrasilAPI por você (não chame a BrasilAPI direto do front). Todas exigem token, mas funcionam **antes de existir empresa** (onboarding) e com trial vencido.
 
-**`GET /lookup/cnpj?cnpj=`** (com ou sem máscara: espaço, ponto, hífen e barra; letras dão `400`) → dados públicos do CNPJ:
+**`GET /lookup/cnpj?cnpj=`** (com ou sem máscara: espaço, ponto, hífen e barra; CNPJ alfanumérico aceito desde a v0.8.0, caractere fora de `A-Z0-9` dá `400`) → dados públicos do CNPJ:
 
 ```json
 {
@@ -308,7 +308,7 @@ A API consulta a BrasilAPI por você (não chame a BrasilAPI direto do front). T
 | `CNPJ_NOT_MEI`              | warning  | a base pública não mostra como MEI (pode ser MEI recém-aberta)   |
 | `CNPJ_MUNICIPALITY_UNKNOWN` | info     | sem código IBGE: peça para escolher o município na lista         |
 
-- **Erros:** `400` documento inválido (dígito verificador), `404` CNPJ desconhecido (siga com preenchimento manual), `503` BrasilAPI fora do ar ou lenta (siga com preenchimento manual, sem erro bloqueante), `429` muitas consultas (20 por minuto no CNPJ, 30 no CEP).
+- **Erros:** `400` documento inválido (dígito verificador ou caractere fora de `A-Z0-9`), `404` CNPJ desconhecido (inclusive CNPJ alfanumérico que a BrasilAPI ainda não tem) (siga com preenchimento manual), `503` BrasilAPI fora do ar ou lenta (siga com preenchimento manual, sem erro bloqueante), `429` muitas consultas (20 por minuto no CNPJ, 30 no CEP).
 
 **`GET /lookup/cep?cep=`** (com ou sem máscara) → `{ cep, uf, cidade, bairro, logradouro, codigoMunicipio }`, com `codigoMunicipio` no formato IBGE. `400` CEP inválido, `404` CEP inexistente, `503` fora do ar, `429` acima de 30 por minuto.
 
@@ -371,6 +371,7 @@ Ou seja: a empresa nunca fica "presa" sem conseguir ver ou baixar o que já emit
 - **v0.5.0** — login sai do Logto e vai para o **Keycloak** (seção 2.1): issuer `http://localhost:8080/realms/matheo-dev`, client `matheo-frontend` (PKCE), `aud` = `matheo-api` via mapper, sem `resource`. Rotas, payloads, erros e paginação não mudam. No OpenAPI, o security scheme muda de nome (`logto` → `keycloak`) e de descrição.
 - **v0.6.0** — consultas públicas via BrasilAPI (seção 4.7): `GET /lookup/cnpj` preenche o onboarding e o tomador (com avisos de MEI/situação que não bloqueiam), `GET /lookup/cep` e `GET /lookup/municipios` para o seletor de município com código IBGE.
 - **v0.7.0** — lembrete do DAS-MEI em `GET /alerts` (`DAS_DUE_SOON` nos 5 dias antes, `DAS_DUE_TODAY` no dia; seção 4.5), com o vencimento ajustado para dia útil pelos feriados nacionais, e `GET /lookup/feriados?ano=` (seção 4.7).
+- **v0.8.0** — **CNPJ alfanumérico** (IN RFB 2.229/2024) em empresa, cliente, tomador da nota e `/lookup/cnpj`: guardado e devolvido em maiúsculas sem máscara, busca por documento sem diferenciar maiúsculas (seção 3). A chave de acesso pode ter letras quando o emitente tem CNPJ alfanumérico.
 
 ## 9. Próximas features (deixar espaço na UI)
 

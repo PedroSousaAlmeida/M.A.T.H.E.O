@@ -80,7 +80,7 @@ describe('CustomersService', () => {
         companyId: 'c1',
         OR: [
           { nome: { contains: 'cli', mode: 'insensitive' } },
-          { documento: { startsWith: 'cli' } },
+          { documento: { startsWith: 'cli', mode: 'insensitive' } },
         ],
       },
       orderBy: { nome: 'asc' },

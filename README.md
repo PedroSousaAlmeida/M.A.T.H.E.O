@@ -155,14 +155,23 @@ UPDATE companies SET plan = 'ACTIVE' WHERE cnpj = '...';
 
 - **CNPJ:** razão social, `codigoMunicipio` (IBGE, 7 dígitos, o mesmo formato do `POST /companies`), e-mail, telefone, endereço, situação cadastral, MEI/Simples e CNAE principal. Os sócios (QSA) não são repassados.
 - **Avisos que nunca bloqueiam:** `CNPJ_INACTIVE`, `CNPJ_EXCLUDED_FROM_MEI`, `CNPJ_NOT_MEI` e `CNPJ_MUNICIPALITY_UNKNOWN`. A base da BrasilAPI vem dos dados abertos da Receita e pode estar defasada: uma MEI recém-aberta pode ainda não aparecer. Opção e exclusão do MEI na mesma data (artefato da base) contam como nunca ter sido MEI.
-- **Erros:** documento inválido → `400`, sem chamar a BrasilAPI (a máscara com espaço, ponto, hífen e barra é aceita; letras não); não encontrado → `404` (só no CNPJ e no CEP, e só quando a BrasilAPI responde 404 em JSON: um 404 em HTML, de proxy ou URL errada, conta como indisponível; em municípios e feriados a UF ou o ano já foram validados, então 404 ou lista vazia é `503`); BrasilAPI fora do ar ou lenta (timeout `BRASILAPI_TIMEOUT_MS`, padrão 5 s) → `503`, e o front libera o preenchimento manual.
+- **Erros:** documento inválido → `400`, sem chamar a BrasilAPI (a máscara com espaço, ponto, hífen e barra é aceita; letras só nos 12 primeiros caracteres do CNPJ alfanumérico); não encontrado → `404` (só no CNPJ e no CEP, e só quando a BrasilAPI responde 404 em JSON: um 404 em HTML, de proxy ou URL errada, conta como indisponível; em municípios e feriados a UF ou o ano já foram validados, então 404 ou lista vazia é `503`); BrasilAPI fora do ar ou lenta (timeout `BRASILAPI_TIMEOUT_MS`, padrão 5 s) → `503`, e o front libera o preenchimento manual.
 - **Cache em memória:** CNPJ 24 h, CEP 7 dias, municípios 30 dias, feriados 30 dias, "não encontrado" 1 h. Falha não fica em cache. Cheio (5 000 itens no CNPJ e no CEP), descarta primeiro os vencidos. O cache de feriados cabe os 300 anos aceitos (1900 a 2199), então girar anos não expulsa o ano corrente que o `GET /alerts` usa.
 - **Privacidade:** o documento vai na query string, que o access log descarta, e não aparece em log de erro. Rate limit de 20/min no CNPJ e nos feriados e 30/min no CEP por cliente.
 - **Acesso:** liberado para quem ainda não tem empresa (onboarding) e com trial vencido, porque só lê dado público.
 
 ## Validação de documento (CPF/CNPJ)
 
-`CreateCompanyDto.cnpj`, `CreateCustomerDto.documento`/`UpdateCustomerDto.documento` e `CreateInvoiceDto.tomadorDocumento` validam o **dígito verificador** de CPF/CNPJ (mod-11), não só formato/tamanho — sequências com todos os dígitos iguais também são rejeitadas. Documento inválido → `400` com mensagem citando o campo (`"<campo> must be a valid CPF or CNPJ"` / `"<campo> must be a valid CNPJ"`).
+`CreateCompanyDto.cnpj`, `CreateCustomerDto.documento`/`UpdateCustomerDto.documento` e `CreateInvoiceDto.tomadorDocumento` validam o **dígito verificador** de CPF/CNPJ (mod-11), não só formato/tamanho — sequências com o mesmo caractere repetido também são rejeitadas. Documento inválido → `400` com mensagem citando o campo (`"<campo> must be a valid CPF or CNPJ"` / `"<campo> must be a valid CNPJ"`).
+
+**CNPJ alfanumérico (IN RFB 2.229/2024, em vigor desde julho/2026):**
+
+- O formato tem 14 caracteres: os 12 primeiros em `A-Z` ou `0-9` e os 2 últimos (DV) numéricos. No cálculo do DV, cada caractere vale o código ASCII − 48 (`A` = 17 … `Z` = 42), com os mesmos pesos e módulo 11.
+- A API aceita minúsculas e com espaços nas pontas, e **guarda e devolve em maiúsculas, sem máscara** (ex.: `12ABC34501DE35`). As colunas já eram texto, então não houve migration.
+- A busca pelo início do documento em `/customers` e `/invoices` não diferencia maiúsculas.
+- `/lookup/cnpj` aceita a máscara com letras (`12.ABC.345/01DE-35`). A BrasilAPI aceita o formato e responde `404` para CNPJ que ainda não tem na base.
+- No XML da DPS e no evento de cancelamento, o CNPJ do prestador, do tomador e do autor podem ter letras, e a chave de acesso (que leva o CNPJ do emitente) passa a ser 50 caracteres `A-Z0-9`. Segue a NT 009/2026 da NFS-e, que transformou os campos de CNPJ do leiaute em texto. **Ainda não validado contra a API Nacional real** (`producao-restrita`), que continua pendente de certificado ICP.
+- CPF não muda: só dígitos.
 
 ## Versionamento e pipeline
 

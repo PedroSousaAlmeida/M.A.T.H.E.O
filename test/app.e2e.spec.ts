@@ -73,6 +73,8 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
   let publicKey: CryptoKey
   let companyId: string | undefined
   const cnpj = '11222333000181'
+  // CNPJ alfanumérico (IN RFB 2.229/2024) da empresa do cenário próprio
+  const cnpjAlfa = 'AB1CD234EF5610'
 
   const tokenFor = (sub: string) =>
     new SignJWT({ typ: 'Bearer', realm_access: { roles: ['user'] } })
@@ -121,12 +123,14 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
   })
 
   async function cleanupCompanyRows() {
-    const stale = await prisma.company.findUnique({ where: { cnpj } })
-    const id = companyId ?? stale?.id
-    if (id) await prisma.auditLog.deleteMany({ where: { companyId: id } })
-    await prisma.invoice.deleteMany({ where: { company: { cnpj } } })
-    await prisma.customer.deleteMany({ where: { company: { cnpj } } })
-    await prisma.company.deleteMany({ where: { cnpj } })
+    for (const doc of [cnpj, cnpjAlfa]) {
+      const stale = await prisma.company.findUnique({ where: { cnpj: doc } })
+      const id = (doc === cnpj ? companyId : undefined) ?? stale?.id
+      if (id) await prisma.auditLog.deleteMany({ where: { companyId: id } })
+      await prisma.invoice.deleteMany({ where: { company: { cnpj: doc } } })
+      await prisma.customer.deleteMany({ where: { company: { cnpj: doc } } })
+      await prisma.company.deleteMany({ where: { cnpj: doc } })
+    }
   }
 
   it('GET /api/v0/health returns ok without a token', async () => {
@@ -291,6 +295,142 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
       .get('/api/v0/lookup/municipios?uf=XX')
       .set(auth)
     expect(ufInvalida.status).toBe(400)
+  })
+
+  it('CNPJ alfanumérico: empresa, cliente, busca, emissão e consulta, guardados em maiúsculas', async () => {
+    const auth = {
+      Authorization: `Bearer ${await tokenFor(`e2e-alfa-${Date.now()}`)}`,
+    }
+    const server = app.getHttpServer()
+
+    const dvErrado = await request(server)
+      .post('/api/v0/companies')
+      .set(auth)
+      .send({
+        cnpj: 'AB1CD234EF5611',
+        razaoSocial: 'Alfa MEI',
+        codigoMunicipio: '3550308',
+      })
+    expect(dvErrado.status).toBe(400)
+
+    const empresa = await request(server)
+      .post('/api/v0/companies')
+      .set(auth)
+      .send({
+        cnpj: ' ab1cd234ef5610 ',
+        razaoSocial: 'Alfa MEI',
+        codigoMunicipio: '3550308',
+      })
+    expect(empresa.status).toBe(201)
+    expect(empresa.body.cnpj).toBe(cnpjAlfa)
+
+    const { pfx, password } = createTestPfx()
+    const cert = await request(server)
+      .put('/api/v0/companies/me/certificate')
+      .set(auth)
+      .field('password', password)
+      .attach('file', pfx, 'cert.pfx')
+    expect(cert.status).toBe(200)
+
+    const cliente = await request(server)
+      .post('/api/v0/customers')
+      .set(auth)
+      .send({ documento: '9z8y7x6w5v4348', nome: 'Cliente Alfa' })
+    expect(cliente.status).toBe(201)
+    expect(cliente.body.documento).toBe('9Z8Y7X6W5V4348')
+
+    // PATCH também normaliza para maiúsculas.
+    const outro = await request(server)
+      .post('/api/v0/customers')
+      .set(auth)
+      .send({ documento: '12345678909', nome: 'Cliente CPF' })
+    const patch = await request(server)
+      .patch(`/api/v0/customers/${outro.body.id}`)
+      .set(auth)
+      .send({ documento: 'zc123456789006' })
+    expect(patch.status).toBe(200)
+    expect(patch.body.documento).toBe('ZC123456789006')
+
+    // Busca só com espaços não vira "lista tudo".
+    const soEspacos = await request(server)
+      .get('/api/v0/customers')
+      .query({ search: '   ' })
+      .set(auth)
+    expect(soEspacos.status).toBe(200)
+    expect(soEspacos.body.total).toBe(2)
+
+    const duplicado = await request(server)
+      .post('/api/v0/customers')
+      .set(auth)
+      .send({ documento: '9Z8Y7X6W5V4348', nome: 'De novo' })
+    expect(duplicado.status).toBe(409)
+
+    const busca = await request(server)
+      .get('/api/v0/customers?search=9z8y')
+      .set(auth)
+    expect(busca.status).toBe(200)
+    expect(busca.body.total).toBe(1)
+
+    const nota = await request(server).post('/api/v0/invoices').set(auth).send({
+      tomadorDocumento: '9z8y7x6w5v4348',
+      tomadorNome: 'Cliente Alfa',
+      descricao: 'Serviço para CNPJ alfanumérico',
+      valor: 10,
+      codigoTributacao: '01.01.01',
+    })
+    expect(nota.status).toBe(201)
+    expect(nota.body).toMatchObject({
+      status: 'ISSUED',
+      tomadorDocumento: '9Z8Y7X6W5V4348',
+    })
+
+    expect(nota.body.chaveAcesso).toMatch(/^[0-9A-Z]{50}$/)
+    expect(nota.body.chaveAcesso).toContain(cnpjAlfa)
+
+    const xml = await request(server)
+      .get(`/api/v0/invoices/${nota.body.id}/xml`)
+      .set(auth)
+    expect(xml.status).toBe(200)
+    expect(xml.text).toContain(`<CNPJ>${cnpjAlfa}</CNPJ>`)
+    expect(xml.text).toContain('<CNPJ>9Z8Y7X6W5V4348</CNPJ>')
+
+    const pdf = await request(server)
+      .get(`/api/v0/invoices/${nota.body.id}/pdf`)
+      .set(auth)
+    expect(pdf.status).toBe(200)
+
+    // customerId + tomadorDocumento só com espaços continua sendo conflito (400).
+    const conflito = await request(server)
+      .post('/api/v0/invoices')
+      .set(auth)
+      .send({
+        customerId: cliente.body.id,
+        tomadorDocumento: '   ',
+        descricao: 'Conflito',
+        valor: 10,
+        codigoTributacao: '01.01.01',
+      })
+    expect(conflito.status).toBe(400)
+
+    const notas = await request(server)
+      .get('/api/v0/invoices?search=9z8y7x')
+      .set(auth)
+    expect(notas.body.total).toBe(1)
+
+    const cancelada = await request(server)
+      .post(`/api/v0/invoices/${nota.body.id}/cancel`)
+      .set(auth)
+      .send({ motivo: 'Erro de digitação no valor da nota' })
+    expect(cancelada.status).toBe(200)
+    expect(cancelada.body.status).toBe('CANCELLED')
+
+    const lookup = await request(server)
+      .get('/api/v0/lookup/cnpj')
+      .query({ cnpj: '12.abc.345/01de-35' })
+      .set(auth)
+    // Formato válido: a BrasilAPI (falsa) não conhece → 404, e não 400.
+    expect(lookup.status).toBe(404)
+    expect(lookupCalls.at(-1)).toEndWith('/cnpj/v1/12ABC34501DE35')
   })
 
   it('happy path: create company → upload certificate → emit → list → xml → cancel', async () => {

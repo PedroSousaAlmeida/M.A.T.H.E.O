@@ -207,4 +207,43 @@ describe('NationalNfseGateway', () => {
       expect(calls.length).toBe(0)
     })
   })
+
+  it('aceita chave de acesso com letras (emitente com CNPJ alfanumérico)', async () => {
+    const chaveAlfa = '35503082AB1CD234EF5610' + '0'.repeat(28)
+    const xmlAlfa = `<NFSe><infNFSe Id="NFS${chaveAlfa}"><nNFSe>78</nNFSe></infNFSe></NFSe>`
+    const { transport } = fakeTransport(() => ({
+      status: 201,
+      body: Buffer.from(
+        JSON.stringify({ chaveAcesso: chaveAlfa, nfseXmlGZipB64: gz(xmlAlfa) })
+      ),
+    }))
+    const gateway = new NationalNfseGateway(urls, transport)
+    const result = await gateway.emit(dps, certificate)
+    expect(result.chaveAcesso).toBe(chaveAlfa)
+  })
+
+  it('cancelamento e PDF aceitam chave de acesso com letras', async () => {
+    const chaveAlfa = '35503082AB1CD234EF5610' + '0'.repeat(28)
+    const { transport, calls } = fakeTransport((req) =>
+      req.url.includes('/DANFSE/') ?
+        { status: 200, body: Buffer.from('%PDF-1.4') }
+      : { status: 201, body: Buffer.from(JSON.stringify({ ok: true })) }
+    )
+    const gateway = new NationalNfseGateway(urls, transport)
+    const alfa = {
+      ...dps,
+      prestador: { ...dps.prestador, cnpj: 'AB1CD234EF5610' },
+    }
+    await gateway.cancel(
+      chaveAlfa,
+      'Erro de digitação no valor',
+      alfa,
+      certificate
+    )
+    await gateway.pdf(chaveAlfa, certificate)
+    expect(calls.map((c) => c.url)).toEqual([
+      `${urls.sefin}/nfse/${chaveAlfa}/eventos`,
+      `${urls.adn}/DANFSE/${chaveAlfa}`,
+    ])
+  })
 })

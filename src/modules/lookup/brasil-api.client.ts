@@ -161,7 +161,7 @@ export class BrasilApiClient {
       .filter(Boolean)
       .join(' ')
     return {
-      cnpj: raw.cnpj.replace(/\D/g, ''),
+      cnpj: raw.cnpj.replace(/[\s./-]/g, '').toUpperCase(),
       razaoSocial: raw.razao_social,
       nomeFantasia: clean(raw.nome_fantasia),
       situacaoCadastral: clean(raw.descricao_situacao_cadastral),

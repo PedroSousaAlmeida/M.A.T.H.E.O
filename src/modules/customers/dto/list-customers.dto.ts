@@ -7,7 +7,9 @@ export class ListCustomersDto {
     description:
       'Filtra por nome (contém, sem diferenciar maiúsculas) ou início do documento',
   })
-  @Transform(({ value }) => (value === '' ? undefined : value))
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value?.trim()
+  )
   @IsOptional()
   @IsString()
   @Length(1, 100)

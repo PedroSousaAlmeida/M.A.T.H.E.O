@@ -1,3 +1,4 @@
+import { CHAVE_ACESSO_FORMAT } from './formats'
 import https from 'node:https'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import type { LoadedCertificate } from './certificate'
@@ -100,7 +101,7 @@ export class NationalNfseGateway implements NfseGateway {
         'Unexpected response from national API: missing chaveAcesso/nfseXmlGZipB64'
       )
     }
-    if (!/^\d{50}$/.test(json.chaveAcesso)) {
+    if (!CHAVE_ACESSO_FORMAT.test(json.chaveAcesso)) {
       throw new NfseUnavailableError(
         'Unexpected chaveAcesso format from national API'
       )
@@ -160,10 +161,10 @@ export class NationalNfseGateway implements NfseGateway {
 
   /** Validates a chaveAcesso passed in by the caller (as opposed to one received from the API). */
   private assertValidChaveArg(chaveAcesso: string): void {
-    if (!/^\d{50}$/.test(chaveAcesso)) {
+    if (!CHAVE_ACESSO_FORMAT.test(chaveAcesso)) {
       throw new NfseRejectedError(
         'INVALID_CHAVE',
-        'chaveAcesso must be 50 digits'
+        'chaveAcesso must have exactly 50 characters (A-Z/0-9)'
       )
     }
   }

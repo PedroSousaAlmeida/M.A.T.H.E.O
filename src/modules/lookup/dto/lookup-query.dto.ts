@@ -39,12 +39,13 @@ export const UFS = [
  * letras em silêncio).
  */
 const stripMask = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.replace(/[\s./-]/g, '') : value
+  typeof value === 'string' ? value.replace(/[\s./-]/g, '').toUpperCase() : value
 
 export class CnpjLookupQueryDto {
   @ApiProperty({
     example: '11222333000181',
-    description: 'CNPJ, com ou sem máscara; o dígito verificador é conferido',
+    description:
+      'CNPJ numérico ou alfanumérico, com ou sem máscara; o dígito verificador é conferido',
   })
   @Transform(stripMask)
   @IsCnpj()

@@ -4,7 +4,8 @@ export class CustomerResponseModel {
   @ApiProperty({ format: 'uuid' }) id: string
   @ApiProperty({
     example: '11444777000161',
-    description: 'CPF (11) or CNPJ (14), digits only',
+    description:
+      'CPF (11 digits) or CNPJ (14 characters, numeric or alphanumeric), uppercase, no mask',
   })
   documento: string
   @ApiProperty({ example: 'Empresa Cliente' }) nome: string

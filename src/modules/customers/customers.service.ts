@@ -56,7 +56,12 @@ export class CustomersService {
         {
           OR: [
             { nome: { contains: query.search, mode: 'insensitive' as const } },
-            { documento: { startsWith: query.search } },
+            {
+              documento: {
+                startsWith: query.search.trim(),
+                mode: 'insensitive' as const,
+              },
+            },
           ],
         }
       : {}),

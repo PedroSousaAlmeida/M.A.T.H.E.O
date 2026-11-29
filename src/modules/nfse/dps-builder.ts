@@ -1,3 +1,4 @@
+import { CHAVE_ACESSO_FORMAT, CNPJ_FORMAT, CPF_FORMAT } from './formats'
 import type { DpsData, NfseAmbiente } from './nfse-gateway'
 
 export const NFSE_NAMESPACE = 'http://www.sped.fazenda.gov.br/nfse'
@@ -39,6 +40,10 @@ function tag(name: string, value: string | null | undefined): string {
   return value ? `<${name}>${escapeXml(value)}</${name}>` : ''
 }
 
+function assertFormat(value: string, format: RegExp, message: string): void {
+  if (!format.test(value)) throw new Error(message)
+}
+
 function assertDigits(
   value: string,
   field: string,
@@ -56,16 +61,21 @@ function assertDigits(
 export function buildDpsXml(dps: DpsData): { id: string; xml: string } {
   // Validate inputs before building XML
   assertDigits(dps.prestador.codigoMunicipio, 'prestador.codigoMunicipio', 7)
-  assertDigits(dps.prestador.cnpj, 'prestador.cnpj', 14)
+  assertFormat(
+    dps.prestador.cnpj,
+    CNPJ_FORMAT,
+    'prestador.cnpj must be a 14-character CNPJ (12 A-Z/0-9 + 2 check digits)'
+  )
   assertDigits(dps.serie, 'serie', undefined, 5)
   assertDigits(String(dps.numero), 'numero', undefined, 15)
   if (
-    dps.tomador.documento.length !== 11 &&
-    dps.tomador.documento.length !== 14
+    !CPF_FORMAT.test(dps.tomador.documento) &&
+    !CNPJ_FORMAT.test(dps.tomador.documento)
   ) {
-    throw new Error('tomador.documento must have exactly 11 or 14 digits')
+    throw new Error(
+      'tomador.documento must be an 11-digit CPF or a 14-character CNPJ'
+    )
   }
-  assertDigits(dps.tomador.documento, 'tomador.documento')
   const cTribNac = dps.servico.codigoTributacao.replace(/\D/g, '')
   assertDigits(cTribNac, 'servico.codigoTributacao (stripped)', 6)
   if (!/^\d+\.\d{2}$/.test(dps.servico.valor)) {
@@ -83,7 +93,7 @@ export function buildDpsXml(dps: DpsData): { id: string; xml: string } {
     String(dps.numero).padStart(15, '0')
 
   const dhEmi = formatDateTimeBr(dps.dataEmissao)
-  const tomadorTag = dps.tomador.documento.length === 11 ? 'CPF' : 'CNPJ'
+  const tomadorTag = CPF_FORMAT.test(dps.tomador.documento) ? 'CPF' : 'CNPJ'
 
   const xml =
     `<DPS xmlns="${NFSE_NAMESPACE}" versao="1.00">` +
@@ -134,8 +144,16 @@ export function buildCancelEventXml(input: {
   sequencial?: number
 }): { id: string; xml: string } {
   // Validate inputs before building XML
-  assertDigits(input.chaveAcesso, 'chaveAcesso', 50)
-  assertDigits(input.cnpjAutor, 'cnpjAutor', 14)
+  assertFormat(
+    input.chaveAcesso,
+    CHAVE_ACESSO_FORMAT,
+    'chaveAcesso must have exactly 50 characters (A-Z/0-9)'
+  )
+  assertFormat(
+    input.cnpjAutor,
+    CNPJ_FORMAT,
+    'cnpjAutor must be a 14-character CNPJ (12 A-Z/0-9 + 2 check digits)'
+  )
 
   const tipoEvento = '101101' // Cancelamento de NFS-e
   const id = `PRE${input.chaveAcesso}${tipoEvento}${String(input.sequencial ?? 1).padStart(3, '0')}`
