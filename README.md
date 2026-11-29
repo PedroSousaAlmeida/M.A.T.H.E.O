@@ -160,6 +160,18 @@ UPDATE companies SET plan = 'ACTIVE' WHERE cnpj = '...';
 - **Privacidade:** o documento vai na query string, que o access log descarta, e não aparece em log de erro. Rate limit de 20/min no CNPJ e nos feriados e 30/min no CEP por cliente.
 - **Acesso:** liberado para quem ainda não tem empresa (onboarding) e com trial vencido, porque só lê dado público.
 
+## Códigos de tributação e NBS (tabelas oficiais)
+
+`GET /api/v0/tax-codes/services`, `/tax-codes/services/:codigo` e `/tax-codes/nbs` servem as tabelas oficiais do Portal da NFS-e: a lista de serviços nacional e a NBS v2.0 (Anexo B) e a correlação item da LC 116 × NBS (Anexo VIII). A emissão recusa `codigoTributacao` e `codigoNbs` fora delas (`422 TAX_CODE_NOT_FOUND` / `NBS_CODE_NOT_FOUND`); a correlação só sugere.
+
+- **Onde ficam:** `src/modules/tax-codes/data/tax-tables.json`, versionado e carregado em memória. As versões usadas estão em `sources`.
+- **Gerar à mão:** `bun run tax-tables <anexo-b.xlsx> <anexo-viii.xlsx>` (precisa do `unzip`).
+- **Conferir o portal:** `bun run tax-tables:update` baixa as versões mais novas e regenera o JSON só se mudaram; com `--summary <arquivo.md>`, escreve o que entrou, saiu e mudou.
+- **Toda semana:** o workflow `tax-tables.yml` roda isso na segunda às 8h. Se houver versão nova, envia o branch `chore/tax-tables-update` e abre uma issue (label `tax-tables`) com o resumo e o link do PR, que já vem com `Closes #<issue>`. O PR é aberto por uma pessoa, para passar pela revisão e pelo CI. Código removido da tabela passa a ser recusado na emissão, então leia o resumo antes do merge.
+- **Travas:** só baixa de `https://www.gov.br/nfse/`, com limite de 20 MB; não volta para versão mais velha que a do JSON; recusa tabela vazia ou que perca mais de 20% dos códigos de uma vez (sinal de planilha com layout novo), e aí o job falha em vez de abrir a issue.
+- **Se sair outra versão com o PR aberto:** o job refaz o branch e comenta no PR. Feche e reabra o PR para o CI rodar no commit novo.
+- **Agendamento:** o GitHub só agenda o arquivo da `main` e desliga o agendamento depois de 60 dias sem atividade no repo. Para rodar na hora: Actions → "Tabelas oficiais da NFS-e" → Run workflow.
+
 ## Validação de documento (CPF/CNPJ)
 
 `CreateCompanyDto.cnpj`, `CreateCustomerDto.documento`/`UpdateCustomerDto.documento` e `CreateInvoiceDto.tomadorDocumento` validam o **dígito verificador** de CPF/CNPJ (mod-11), não só formato/tamanho — sequências com o mesmo caractere repetido também são rejeitadas. Documento inválido → `400` com mensagem citando o campo (`"<campo> must be a valid CPF or CNPJ"` / `"<campo> must be a valid CNPJ"`).
