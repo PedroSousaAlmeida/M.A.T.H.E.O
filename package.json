@@ -25,7 +25,8 @@
     "format:check": "prettier --check .",
     "version:check": "bun run scripts/version-check.ts",
     "openapi:export": "bun run scripts/export-openapi.ts",
-    "tax-tables": "bun run scripts/tax-tables.ts"
+    "tax-tables": "bun run scripts/tax-tables.ts",
+    "tax-tables:update": "bun run scripts/tax-tables-update.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",
