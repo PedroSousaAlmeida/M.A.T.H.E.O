@@ -78,6 +78,8 @@ export function buildDpsXml(dps: DpsData): { id: string; xml: string } {
   }
   const cTribNac = dps.servico.codigoTributacao.replace(/\D/g, '')
   assertDigits(cTribNac, 'servico.codigoTributacao (stripped)', 6)
+  const cNBS = dps.servico.codigoNbs?.replace(/\D/g, '') || null
+  if (cNBS) assertDigits(cNBS, 'servico.codigoNbs (stripped)', 9)
   if (!/^\d+\.\d{2}$/.test(dps.servico.valor)) {
     throw new Error(
       'servico.valor must match format "XXX.XX" (two decimal places)'
@@ -120,6 +122,10 @@ export function buildDpsXml(dps: DpsData): { id: string; xml: string } {
     `<locPrest><cLocPrestacao>${escapeXml(dps.prestador.codigoMunicipio)}</cLocPrestacao></locPrest>` +
     '<cServ>' +
     tag('cTribNac', cTribNac) +
+    // Ordem do XSD da produção restrita (24/11/2026): cTribNac, cTribMun, cNBS,
+    // cIntContrib, xDescServ. Na produção (v1.01) o cNBS vem depois do xDescServ:
+    // conferir quando o esquema novo for publicado em produção.
+    tag('cNBS', cNBS) +
     tag('xDescServ', dps.servico.descricao) +
     '</cServ>' +
     '</serv>' +
