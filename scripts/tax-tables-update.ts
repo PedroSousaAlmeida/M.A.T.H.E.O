@@ -1,7 +1,7 @@
 /**
  * Confere se o Portal da NFS-e publicou versão nova do Anexo B ou do Anexo VIII.
  * Se publicou, baixa as planilhas, regenera o JSON das tabelas e escreve um
- * resumo em Markdown do que mudou, para virar a descrição do PR.
+ * resumo em Markdown do que mudou, para virar a descrição da issue e do PR.
  *
  * Usage: bun run tax-tables:update [--summary <arquivo.md>]
  * Roda toda semana pelo workflow .github/workflows/tax-tables.yml. Nunca troca
@@ -23,10 +23,22 @@ const SOURCES = [
     page: `${BASE}/documentacao-atual`,
     pattern: /anexo[-_]b[-_]nbs2[^/]*\.xlsx$/i,
   },
-  { page: `${BASE}/rtc`, pattern: /anexo[-_]?viii[^/]*\.xlsx$/i },
+  {
+    // Só a série "tabela-correlacao": a página também lista a série antiga
+    // "correlacaoitemnbsindopcclasstrib", com outro layout.
+    page: `${BASE}/rtc`,
+    pattern: /anexo[-_]viii[-_]tabela[-_]correlacao[^/]*\.xlsx$/i,
+  },
 ] as const
 const MAX_LINES = 100
+/** Duas listas de até 20 mil caracteres ficam longe do limite de 65.536 da issue. */
+const MAX_SECTION_CHARS = 20_000
+const MAX_DESCRIPTION_CHARS = 300
+/** Mais que isso de códigos sumindo de uma vez é planilha lida errado, não revisão. */
+const MAX_REMOVED_RATIO = 0.2
 const FETCH_TIMEOUT_MS = 60_000
+/** As planilhas reais têm menos de 1 MB e as páginas cerca de 100 KB. */
+export const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024
 
 /**
  * Chave de ordenação do nome do arquivo: a versão (v1.01, v01-02-00) completada
@@ -48,41 +60,115 @@ function compareKeys(a: number[], b: number[]): number {
   return 0
 }
 
-/** O link .xlsx mais novo da página que casa com o padrão. */
-export function findLatestLink(html: string, pattern: RegExp): string {
-  const links = [...html.matchAll(/href="([^"]+)"/g)]
-    .map((match) => match[1])
-    .filter((url) => pattern.test(url))
+/** Só baixa do próprio portal: https, www.gov.br, dentro de /nfse/. */
+export function assertOfficialUrl(url: string): void {
+  const parsed = new URL(url)
+  if (
+    parsed.protocol !== 'https:' ||
+    parsed.hostname !== 'www.gov.br' ||
+    !parsed.pathname.startsWith('/nfse/')
+  ) {
+    throw new Error(`${url} is not an official NFS-e URL`)
+  }
+}
+
+function isOfficial(url: string): boolean {
+  try {
+    assertOfficialUrl(url)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * O link .xlsx mais novo da página que casa com o padrão. Resolve link relativo
+ * pela URL da página e ignora qualquer link fora do portal.
+ */
+export function findLatestLink(
+  html: string,
+  pattern: RegExp,
+  pageUrl: string
+): string {
+  const links = [...html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)]
+    .map((match) => {
+      try {
+        return new URL(match[1], pageUrl)
+      } catch {
+        return null
+      }
+    })
+    .filter(
+      (url): url is URL =>
+        url !== null && isOfficial(url.href) && pattern.test(url.pathname)
+    )
+    .map((url) => url.href)
   if (links.length === 0) throw new Error(`no link matching ${pattern}`)
   return links.sort((a, b) =>
     compareKeys(versionKey(basename(a)), versionKey(basename(b)))
   )[links.length - 1]
 }
 
+/** Texto do portal no Markdown: sem crase (fecharia o bloco) e com tamanho limitado. */
+function safe(text: string | null): string {
+  const clean = (text ?? '—').replace(/`/g, "'")
+  return clean.length > MAX_DESCRIPTION_CHARS ?
+      `${clean.slice(0, MAX_DESCRIPTION_CHARS)}…`
+    : clean
+}
+
 function capped(lines: string[]): string[] {
-  if (lines.length <= MAX_LINES) return lines
-  return [...lines.slice(0, MAX_LINES), `… e mais ${lines.length - MAX_LINES}`]
+  const kept: string[] = []
+  let chars = 0
+  for (const line of lines) {
+    if (kept.length === MAX_LINES || chars + line.length > MAX_SECTION_CHARS)
+      break
+    kept.push(line)
+    chars += line.length + 1
+  }
+  if (kept.length < lines.length) {
+    kept.push(
+      `… e mais ${lines.length - kept.length} (resumo cortado; veja o diff do PR)`
+    )
+  }
+  return kept
+}
+
+interface Entry {
+  code: string
+  description: string
+  group?: string | null
 }
 
 function diffEntries(
-  before: { code: string; description: string }[],
-  after: { code: string; description: string }[],
+  before: Entry[],
+  after: Entry[],
   format: (code: string) => string
 ): { lines: string[]; removed: number } {
-  const old = new Map(before.map((e) => [e.code, e.description]))
-  const next = new Map(after.map((e) => [e.code, e.description]))
+  const old = new Map(before.map((e) => [e.code, e]))
+  const next = new Map(after.map((e) => [e.code, e]))
   const lines: string[] = []
   let removed = 0
-  for (const [code, description] of next) {
+  for (const [code, entry] of next) {
     const previous = old.get(code)
-    if (previous === undefined) lines.push(`+ \`${format(code)}\` ${description}`)
-    else if (previous !== description)
-      lines.push(`~ \`${format(code)}\` ${previous} → ${description}`)
+    const label = format(code)
+    if (!previous) {
+      lines.push(`+ ${label} ${safe(entry.description)}`)
+      continue
+    }
+    if (previous.description !== entry.description)
+      lines.push(
+        `~ ${label} ${safe(previous.description)} → ${safe(entry.description)}`
+      )
+    if ((previous.group ?? null) !== (entry.group ?? null))
+      lines.push(
+        `~ ${label} grupo: ${safe(previous.group ?? null)} → ${safe(entry.group ?? null)}`
+      )
   }
-  for (const [code, description] of old) {
+  for (const [code, entry] of old) {
     if (!next.has(code)) {
       removed++
-      lines.push(`- \`${format(code)}\` ${description}`)
+      lines.push(`- ${format(code)} ${safe(entry.description)}`)
     }
   }
   return { lines, removed }
@@ -117,8 +203,8 @@ export function diffTables(before: TaxTables, after: TaxTables): string {
     'Fontes:',
     ...after.sources.map((source, i) =>
       before.sources[i] === source ?
-        `- \`${source}\` (sem mudança)`
-      : `- \`${before.sources[i] ?? '—'}\` → \`${source}\``
+        `- \`${safe(source)}\` (sem mudança)`
+      : `- \`${safe(before.sources[i] ?? null)}\` → \`${safe(source)}\``
     ),
     '',
     `Totais: ${after.services.length} serviços (antes ${before.services.length}), ${after.nbs.length} NBS (antes ${before.nbs.length}).`,
@@ -145,24 +231,14 @@ export interface UpdateDeps {
 }
 
 export type UpdateResult =
-  { changed: false } | { changed: true; tables: TaxTables; summary: string }
+  | { changed: false; reason?: string }
+  | { changed: true; tables: TaxTables; summary: string }
 
-export async function runUpdate(deps: UpdateDeps): Promise<UpdateResult> {
-  const links = await Promise.all(
-    SOURCES.map(async ({ page, pattern }) =>
-      findLatestLink(await deps.fetchText(page), pattern)
-    )
-  )
-  const names = links.map((link) => basename(link))
-  if (names.every((name, i) => deps.current.sources[i] === name)) {
-    return { changed: false }
-  }
-  const [anexoB, anexoViii] = await Promise.all(links.map(deps.download))
-  const tables = deps.build(anexoB, anexoViii)
+function assertSane(current: TaxTables, next: TaxTables): void {
   const counts = {
-    services: tables.services.length,
-    NBS: tables.nbs.length,
-    'correlated items': Object.keys(tables.correlation).length,
+    services: next.services.length,
+    NBS: next.nbs.length,
+    'correlated items': Object.keys(next.correlation).length,
   }
   if (Object.values(counts).some((n) => n === 0)) {
     // Tabela vazia quase sempre é planilha com layout novo: melhor falhar do
@@ -173,20 +249,86 @@ export async function runUpdate(deps: UpdateDeps): Promise<UpdateResult> {
         .join(', ')}`
     )
   }
+  for (const [name, before, after] of [
+    ['services', current.services, next.services],
+    ['NBS', current.nbs, next.nbs],
+  ] as const) {
+    const kept = new Set(after.map((e) => e.code))
+    const removed = before.filter((e) => !kept.has(e.code)).length
+    if (before.length > 0 && removed / before.length > MAX_REMOVED_RATIO) {
+      throw new Error(
+        `refusing the new tables: ${removed} of ${before.length} ${name} removed; check the spreadsheet by hand`
+      )
+    }
+  }
+}
+
+export async function runUpdate(deps: UpdateDeps): Promise<UpdateResult> {
+  const links = await Promise.all(
+    SOURCES.map(async ({ page, pattern }) =>
+      findLatestLink(await deps.fetchText(page), pattern, page)
+    )
+  )
+  const names = links.map((link) => basename(link))
+  if (names.every((name, i) => deps.current.sources[i] === name)) {
+    return { changed: false }
+  }
+  const older = names.find(
+    (name, i) =>
+      compareKeys(versionKey(name), versionKey(deps.current.sources[i] ?? '')) < 0
+  )
+  if (older) {
+    // O portal tirou a versão nova do ar, ou o JSON foi gerado à mão com uma
+    // mais nova: não regride.
+    return {
+      changed: false,
+      reason: `the portal lists ${older}, older than the JSON's sources`,
+    }
+  }
+  const [anexoB, anexoViii] = await Promise.all(links.map(deps.download))
+  const tables = deps.build(anexoB, anexoViii)
+  assertSane(deps.current, tables)
   return { changed: true, tables, summary: diffTables(deps.current, tables) }
 }
 
-export async function fetchWithTimeout(
+/** GET no portal: só URL oficial, também depois de redirect, com timeout. */
+export async function fetchOfficial(
   url: string,
   fetchFn: typeof fetch = fetch
 ): Promise<Response> {
+  assertOfficialUrl(url)
   const response = await fetchFn(url, {
     // O portal recusa clientes sem User-Agent de navegador.
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; matheo-tax-tables)' },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   })
+  if (response.url) assertOfficialUrl(response.url)
   if (!response.ok) throw new Error(`GET ${url} → ${response.status}`)
   return response
+}
+
+/** Lê o corpo até o limite, para um arquivo gigante não derrubar o job. */
+export async function readLimited(
+  response: Response,
+  maxBytes = MAX_DOWNLOAD_BYTES
+): Promise<Buffer> {
+  const tooLarge = () => new Error(`response larger than ${maxBytes} bytes`)
+  if (Number(response.headers.get('content-length') ?? 0) > maxBytes)
+    throw tooLarge()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  const reader = response.body?.getReader()
+  while (reader) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel()
+      throw tooLarge()
+    }
+    chunks.push(value)
+  }
+  return Buffer.concat(chunks)
 }
 
 if (import.meta.main) {
@@ -196,11 +338,11 @@ if (import.meta.main) {
   const dir = mkdtempSync(join(tmpdir(), 'tax-tables-'))
   const result = await runUpdate({
     current: JSON.parse(readFileSync(OUTPUT_PATH, 'utf8')) as TaxTables,
-    fetchText: async (url) => (await fetchWithTimeout(url)).text(),
+    fetchText: async (url) =>
+      (await readLimited(await fetchOfficial(url))).toString('utf8'),
     download: async (url) => {
-      const file = join(dir, basename(url))
-      const body = await (await fetchWithTimeout(url)).arrayBuffer()
-      writeFileSync(file, Buffer.from(body))
+      const file = join(dir, basename(new URL(url).pathname))
+      writeFileSync(file, await readLimited(await fetchOfficial(url)))
       return file
     },
     build: buildTaxTables,
@@ -209,7 +351,11 @@ if (import.meta.main) {
     appendFileSync(process.env.GITHUB_OUTPUT, `changed=${result.changed}\n`)
   }
   if (!result.changed) {
-    console.log('Official tables are up to date.')
+    console.log(
+      result.reason ?
+        `Nothing to update: ${result.reason}.`
+      : 'Official tables are up to date.'
+    )
   } else {
     writeFileSync(OUTPUT_PATH, `${JSON.stringify(result.tables, null, 2)}\n`)
     if (summaryPath) writeFileSync(summaryPath, result.summary)

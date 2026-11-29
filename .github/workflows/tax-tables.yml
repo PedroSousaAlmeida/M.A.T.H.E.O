@@ -10,7 +10,11 @@ name: Tabelas oficiais da NFS-e
 #   próprio PR e furar a regra de 1 aprovação), e PR aberto pelo GITHUB_TOKEN não
 #   dispararia o CI nem o Gitleaks obrigatórios. Aberto por uma pessoa, roda tudo.
 #
-# O schedule do GitHub só roda o arquivo que está na branch padrão (main).
+# Dois jobs: o "check" baixa e lê a planilha só com leitura; o "publish", que
+# tem escrita, não roda código do repo (só git e gh).
+#
+# O schedule do GitHub só roda o arquivo da branch padrão (main) e é desligado
+# depois de 60 dias sem atividade no repo.
 on:
   schedule:
     - cron: '0 11 * * 1' # segunda, 08:00 em São Paulo
@@ -23,27 +27,30 @@ concurrency:
   group: tax-tables
   cancel-in-progress: false
 
+env:
+  BRANCH: chore/tax-tables-update
+  TABLES: src/modules/tax-codes/data/tax-tables.json
+
 jobs:
-  update:
-    name: Conferir tabelas oficiais
+  check:
+    name: Conferir o portal
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      issues: write
-    env:
-      BRANCH: chore/tax-tables-update
-      ISSUE_TITLE: 'Tabelas oficiais da NFS-e: versão nova publicada'
+      contents: read
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: dev
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       # O conversor só usa o @xmldom: não precisa do prisma generate do postinstall.
       - run: bun install --frozen-lockfile --ignore-scripts
 
-      - name: Conferir o portal e regenerar o JSON
+      - name: Regenerar o JSON se o portal mudou
         id: update
         run: bun run tax-tables:update --summary "$RUNNER_TEMP/summary.md"
 
@@ -51,36 +58,94 @@ jobs:
         if: steps.update.outputs.changed != 'true'
         run: echo "Tabelas oficiais em dia com o Portal da NFS-e." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Enviar o branch e abrir a issue
+      - name: Guardar as tabelas novas
         if: steps.update.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$TABLES" "$RUNNER_TEMP/out/tax-tables.json"
+          cp "$RUNNER_TEMP/summary.md" "$RUNNER_TEMP/out/summary.md"
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.update.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tax-tables
+          path: ${{ runner.temp }}/out
+          retention-days: 7
+
+  publish:
+    name: Enviar o branch e abrir a issue
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_TITLE: 'Tabelas oficiais da NFS-e: versão nova publicada'
+      ISSUE_LABEL: tax-tables
+      PR_TITLE: 'chore(tax-codes): tabelas oficiais da NFS-e atualizadas'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: dev
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tax-tables
+          path: ${{ runner.temp }}/in
+
+      - name: Atualizar o branch
+        id: branch
         run: |
           set -euo pipefail
+          # Branch já tem esta mesma tabela: nada a enviar nem a avisar.
+          if git fetch --depth=1 origin "$BRANCH" 2>/dev/null &&
+             cmp -s "$RUNNER_TEMP/in/tax-tables.json" <(git show "FETCH_HEAD:$TABLES"); then
+            echo "O branch $BRANCH já tem esta versão das tabelas." >> "$GITHUB_STEP_SUMMARY"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cp "$RUNNER_TEMP/in/tax-tables.json" "$TABLES"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$BRANCH"
-          git add src/modules/tax-codes/data/tax-tables.json
-          git commit -m 'chore(tax-codes): tabelas oficiais da NFS-e atualizadas'
-          # Branch só deste job: a cada semana ele é refeito a partir da dev.
+          git add "$TABLES"
+          git commit -m "$PR_TITLE"
+          # Branch só deste job, refeito a partir da dev quando sai versão nova.
           git push --force origin "$BRANCH"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
 
-          TITLE='chore(tax-codes): tabelas oficiais da NFS-e atualizadas'
-          COMPARE="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/dev...$BRANCH?expand=1&title=$(jq -rn --arg t "$TITLE" '$t|@uri')"
+      - name: Abrir ou atualizar a issue
+        if: steps.branch.outputs.pushed == 'true'
+        run: |
+          set -euo pipefail
+          gh label create "$ISSUE_LABEL" --color 0E8A16 \
+            --description 'Versão nova das tabelas oficiais da NFS-e' --force
+          # Só a issue que o próprio bot abriu, com o título exato: o repo é
+          # público e qualquer pessoa pode criar uma issue com esse título.
+          ISSUE=$(gh issue list --state open --label "$ISSUE_LABEL" --author 'app/github-actions' \
+            --json number,title -q 'map(select(.title == env.ISSUE_TITLE)) | .[0].number // empty')
+          if [ -z "$ISSUE" ]; then
+            URL=$(gh issue create --title "$ISSUE_TITLE" --label "$ISSUE_LABEL" \
+              --body 'Montando o resumo…')
+            ISSUE=${URL##*/}
+          fi
+
+          enc() { jq -rn --arg v "$1" '$v|@uri'; }
+          COMPARE="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/dev...$BRANCH?expand=1&title=$(enc "$PR_TITLE")&body=$(enc "Closes #$ISSUE")"
           BODY="$RUNNER_TEMP/issue.md"
           {
-            cat "$RUNNER_TEMP/summary.md"
+            cat "$RUNNER_TEMP/in/summary.md"
             echo
             echo "**Abrir o PR:** $COMPARE"
             echo
-            echo "Gerado pelo workflow \`tax-tables.yml\` em $(date -u +%F). Revise o resumo antes do merge: código removido passa a ser recusado na emissão. Feche esta issue depois do merge."
+            echo "Gerado pelo workflow \`tax-tables.yml\` em $(date -u +%F). Revise o resumo antes do merge: código removido passa a ser recusado na emissão. O PR fecha esta issue no merge."
           } > "$BODY"
-          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          gh issue edit "$ISSUE" --body-file "$BODY"
 
-          ISSUE=$(gh issue list --state open --search "in:title \"$ISSUE_TITLE\"" --json number -q '.[0].number // empty')
-          if [ -n "$ISSUE" ]; then
-            gh issue edit "$ISSUE" --body-file "$BODY"
-            gh issue comment "$ISSUE" --body "Branch \`$BRANCH\` refeito em $(date -u +%F) com a versão mais nova do portal."
-          else
-            gh issue create --title "$ISSUE_TITLE" --body-file "$BODY"
+          # PR já aberto: o push do bot não dispara o CI, então os checks ficam
+          # do commit anterior. Avisa no PR para fechar e reabrir.
+          PR=$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number // empty')
+          if [ -n "$PR" ]; then
+            gh pr comment "$PR" --body "O portal publicou outra versão e o branch foi refeito em $(date -u +%F). Feche e reabra este PR para o CI rodar no commit novo, e confira o resumo atualizado em #$ISSUE."
           fi
